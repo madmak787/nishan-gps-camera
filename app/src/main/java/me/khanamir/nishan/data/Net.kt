@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-private const val AGENT = "Nishan/${BuildConfig.VERSION_NAME} (+https://github.com/madmak787/nishan-gps-camera)"
+private const val AGENT = "Phulwari/${BuildConfig.VERSION_NAME} (+https://github.com/madmak787/nishan-gps-camera)"
 
 private fun get(url: String): ByteArray? = runCatching {
     val c = URL(url).openConnection() as HttpURLConnection

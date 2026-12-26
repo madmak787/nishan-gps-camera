@@ -22,6 +22,19 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MeetingRoom
+import androidx.compose.material.icons.rounded.MonitorWeight
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Vaccines
+import androidx.compose.material.icons.rounded.Yard
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -50,6 +63,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -63,11 +77,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import me.khanamir.nishan.AppVm
+import me.khanamir.nishan.core.Activities
 import me.khanamir.nishan.core.Geo
+import me.khanamir.nishan.core.Words
 import me.khanamir.nishan.core.MapStyle
 import me.khanamir.nishan.core.Record
 import me.khanamir.nishan.core.StampStyle
 import me.khanamir.nishan.core.Template
+import me.khanamir.nishan.core.tr
 import me.khanamir.nishan.render.Assets
 import me.khanamir.nishan.render.Filters
 import me.khanamir.nishan.render.StampRenderer
@@ -87,16 +104,24 @@ private val thumbs = object : LruCache<String, Bitmap>(40 * 1024) { override fun
         if (value == null) value = withContext(Dispatchers.IO) { vm.pics.thumb(r, px) }?.also { thumbs.put(key, it) }
     }
     Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
-        b?.let { Image(it.asImageBitmap(), "Photo at ${placeName(r)}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        b?.let { Image(it.asImageBitmap(), workName(r).ifBlank { placeName(r) }, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
+}
+
+fun workName(r: Record): String = if (r.work.isBlank()) "" else Activities.name(r.work, Words.hi)
+
+fun workIcon(id: String): ImageVector = when (id) {
+    "open" -> Icons.Rounded.MeetingRoom; "ecce" -> Icons.Rounded.School; "hcm" -> Icons.Rounded.Restaurant; "thr" -> Icons.Rounded.ShoppingBag
+    "growth" -> Icons.Rounded.MonitorWeight; "visit" -> Icons.Rounded.Home; "health" -> Icons.Rounded.Vaccines; "event" -> Icons.Rounded.Celebration
+    "clean" -> Icons.Rounded.CleaningServices; "garden" -> Icons.Rounded.Yard; "meeting" -> Icons.Rounded.Groups; else -> Icons.Rounded.MoreHoriz
 }
 
 fun placeName(r: Record): String = when {
     r.spot.isNotBlank() -> r.spot
     r.place.area.isNotBlank() -> r.place.area
     r.place.city.isNotBlank() -> r.place.city
-    r.hasFix -> "Address pending"
-    else -> "No location"
+    r.hasFix -> tr("Address pending")
+    else -> tr("No location")
 }
 
 /** Draws a stamp as it would look on a photo `virtualW` pixels wide, scaled into this space. */
@@ -122,7 +147,7 @@ fun DrawScope.stampAt(rd: StampRenderer, r: Record, s: StampStyle, a: Assets, ph
                 Canvas(Modifier.size(148.dp, 92.dp).clip(RoundedCornerShape(10.dp)).background(scene).border(if (on) 2.5.dp else 0.dp, if (on) ring else Color.Transparent, RoundedCornerShape(10.dp)).padding(3.dp)) {
                     stampAt(vm.renderer, r, style.copy(template = t, top = false, scale = 1.08f), a, .75f)
                 }
-                Text(t.label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, color = if (on) ring else if (onDark) Cam.dim else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(t.label), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, color = if (on) ring else if (onDark) Cam.dim else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -141,7 +166,7 @@ val scene = Brush.verticalGradient(listOf(Color(0xFF8FB3BC), Color(0xFFA9B9A2), 
                 val m = Modifier.size(74.dp).clip(RoundedCornerShape(10.dp)).border(if (on) 2.5.dp else 0.dp, if (on) ring else Color.Transparent, RoundedCornerShape(10.dp))
                 if (img != null) Image(img, null, m, contentScale = ContentScale.Crop, colorFilter = cf)
                 else Canvas(m) { drawSample(cf) }
-                Text(f.label, Modifier.padding(top = 4.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = if (on) ring else if (onDark) Cam.dim else MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(f.label), Modifier.padding(top = 4.dp), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = if (on) ring else if (onDark) Cam.dim else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -247,13 +272,13 @@ private const val TILE = 256.0
 @Composable fun NamePlace(vm: AppVm, lat: Double, lon: Double, hint: String, close: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var radius by remember { mutableIntStateOf(60) }
-    AlertDialog(onDismissRequest = close, title = { Text("Name this place") }, text = {
+    AlertDialog(onDismissRequest = close, title = { Text(tr("Name this place")) }, text = {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text("New photos taken here show this name and go into its own folder.", style = MaterialTheme.typography.bodyMedium)
-            OutlinedTextField(name, { name = it.take(50) }, Modifier.fillMaxWidth(), label = { Text("Name") }, placeholder = { Text(hint) }, singleLine = true)
-            Text("How far it reaches", style = MaterialTheme.typography.labelLarge)
+            Text(tr("New photos taken here show this name and go into its own folder."), style = MaterialTheme.typography.bodyMedium)
+            OutlinedTextField(name, { name = it.take(50) }, Modifier.fillMaxWidth(), label = { Text(tr("Name")) }, placeholder = { Text(hint) }, singleLine = true)
+            Text(tr("How far it reaches"), style = MaterialTheme.typography.labelLarge)
             Choice(listOf(30, 60, 150, 400), radius, { "$it m" }) { radius = it }
         }
-    }, confirmButton = { TextButton({ vm.addSpot(name, lat, lon, radius); close() }, enabled = name.isNotBlank()) { Text("Save place") } },
-        dismissButton = { TextButton(close) { Text("Cancel") } })
+    }, confirmButton = { TextButton({ vm.addSpot(name, lat, lon, radius); close() }, enabled = name.isNotBlank()) { Text(tr("Save place")) } },
+        dismissButton = { TextButton(close) { Text(tr("Cancel")) } })
 }

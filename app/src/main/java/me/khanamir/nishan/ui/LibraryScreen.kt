@@ -29,7 +29,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddPhotoAlternate
@@ -37,6 +39,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
@@ -68,29 +71,29 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.khanamir.nishan.AppVm
 import me.khanamir.nishan.Screen
+import me.khanamir.nishan.core.Activities
 import me.khanamir.nishan.core.MapStyle
+import me.khanamir.nishan.core.Words
+import me.khanamir.nishan.core.photosWord
+import me.khanamir.nishan.core.tr
 import me.khanamir.nishan.core.Record
 import me.khanamir.nishan.data.ExportKind
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 private data class Group(val key: String, val name: String, val state: String, val list: List<Record>)
 
 private fun groupsOf(all: List<Record>) = all.groupBy { r -> (if (r.hasFix) r.place.state else "") + "|" + placeName(r) }
-    .map { (k, v) -> Group(k, placeName(v[0]), v[0].place.state.ifBlank { "Not filed yet" }, v) }
+    .map { (k, v) -> Group(k, placeName(v[0]), v[0].place.state.ifBlank { tr("Not filed yet") }, v) }
 
-private val dayFmt = SimpleDateFormat("EEEE, d MMMM yyyy", Locale.ENGLISH)
-private val shortFmt = SimpleDateFormat("d MMM", Locale.ENGLISH)
+private fun day(t: Long) = Words.date("EEEE, d MMMM yyyy", t)
 
 fun Record.matches(q: String): Boolean = q.isBlank() || q.trim().split(" ").filter { it.isNotBlank() }.all { w ->
-    listOf(spot, place.address, place.area, place.city, place.state, place.pin, project, note, person, dayFmt.format(Date(taken))).any { it.contains(w, true) }
+    listOf(spot, place.address, place.area, place.city, place.state, place.pin, note, person, day(taken), Activities.name(work, true), Activities.name(work, false), centre).any { it.contains(w, true) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable fun LibraryScreen(vm: AppVm) {
     val ctx = LocalContext.current
-    var tab by rememberSaveable { mutableStateOf("Places") }
+    var tab by rememberSaveable { mutableStateOf("Today") }
     var q by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     var openKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -116,38 +119,39 @@ fun Record.matches(q: String): Boolean = q.isBlank() || q.trim().split(" ").filt
     Column(Modifier.fillMaxSize()) {
         if (picked.isNotEmpty()) Row(Modifier.fillMaxWidth()) {
             Bar("${picked.size} selected", { picked = emptySet() }) {
-                IconButton({ picked = shown.map { it.id }.toSet() }) { Icon(Icons.Rounded.SelectAll, "Select all") }
-                IconButton({ ctx.startActivity(Intent.createChooser(vm.share(picked), null)) }) { Icon(Icons.Rounded.Share, "Share") }
-                IconButton({ exporting = true }) { Icon(Icons.Rounded.Download, "Download as") }
-                IconButton({ deleting = true }) { Icon(Icons.Rounded.Delete, "Delete") }
+                IconButton({ picked = shown.map { it.id }.toSet() }) { Icon(Icons.Rounded.SelectAll, tr("Select all")) }
+                IconButton({ ctx.startActivity(Intent.createChooser(vm.share(picked), null)) }) { Icon(Icons.Rounded.Share, tr("Share")) }
+                IconButton({ exporting = true }) { Icon(Icons.Rounded.Download, tr("Download as")) }
+                IconButton({ deleting = true }) { Icon(Icons.Rounded.Delete, tr("Delete")) }
             }
-        } else Bar(group?.name ?: "Photos", { if (group != null) openKey = null else vm.back() }, sub = if (group != null) "${count(group.list.size)} in ${group.state}" else null) {
+        } else Bar(group?.name ?: tr("Photos"), { if (group != null) openKey = null else vm.back() }, sub = if (group != null) "${count(group.list.size)}, ${group.state}" else null) {
             if (group == null) {
-                IconButton({ searching = !searching; q = "" }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, "Search") }
-                IconButton({ importer.launch(arrayOf("image/*")) }) { Icon(Icons.Rounded.AddPhotoAlternate, "Stamp photos from the gallery") }
-                IconButton({ vm.open(Screen.Check) }) { Icon(Icons.Rounded.VerifiedUser, "Check a photo's seal") }
+                IconButton({ searching = !searching; q = "" }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, tr("Search")) }
+                IconButton({ importer.launch(arrayOf("image/*")) }) { Icon(Icons.Rounded.AddPhotoAlternate, tr("Stamp photos from the gallery")) }
+                IconButton({ vm.open(Screen.Check) }) { Icon(Icons.Rounded.VerifiedUser, tr("Check a photo's seal")) }
             }
-            if (shown.isNotEmpty()) IconButton({ picked = shown.map { it.id }.toSet(); exporting = true }) { Icon(Icons.Rounded.Download, "Download these") }
+            if (shown.isNotEmpty()) IconButton({ picked = shown.map { it.id }.toSet(); exporting = true }) { Icon(Icons.Rounded.Download, tr("Download these")) }
         }
 
         if (group == null) {
-            if (searching) OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text("Place, project, note or date") }, singleLine = true)
-            Choice(listOf("Places", "Dates", "Map"), tab, { it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { tab = it }
+            if (searching) OutlinedTextField(q, { q = it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp), placeholder = { Text(tr("Work, place, note or date")) }, singleLine = true)
+            Choice(listOf("Today", "Places", "Dates", "Map"), tab, { it }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) { tab = it }
             val wait = vm.pending.size
             if (wait > 0 && picked.isEmpty()) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 10.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer).padding(start = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("${count(wait)} taken offline ${if (wait == 1) "needs" else "need"} an address", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                TextButton({ vm.fillAddresses() }) { Text("Add now") }
+                Text(if (Words.hi) "$wait फोटो में पता जोड़ना बाकी है" else "${count(wait)} without an address", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                TextButton({ vm.fillAddresses() }) { Text(tr("Add now")) }
             }
         }
 
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 16.dp
         when {
+            group == null && tab == "Today" && !searching -> TodayTab(vm, bottom)
             all.isEmpty() -> Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-                Text("No photos yet", style = MaterialTheme.typography.titleLarge)
-                Text("Take one and it will be filed here by state, area and place.", Modifier.padding(top = 6.dp, bottom = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Button({ vm.back() }) { Text("Open camera") }
+                Text(tr("No photos yet"), style = MaterialTheme.typography.titleLarge)
+                Text(tr("Take one and it will be filed here by state, area and place."), Modifier.padding(top = 6.dp, bottom = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Button({ vm.back() }) { Text(tr("Open camera")) }
             }
-            found.isEmpty() -> Text("Nothing matches \"$q\"", Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            found.isEmpty() -> Text(tr("Nothing found"), Modifier.padding(24.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             group == null && tab == "Map" -> Box(Modifier.fillMaxSize()) {
                 SlippyMap(vm, found, mapStyle, Modifier.fillMaxSize()) { cluster = it }
                 Choice(MapStyle.entries.toList(), mapStyle, { it.label }, Modifier.align(Alignment.TopEnd).padding(12.dp).size(220.dp, 48.dp)) { mapStyle = it }
@@ -159,13 +163,13 @@ fun Record.matches(q: String): Boolean = q.isBlank() || q.trim().split(" ").filt
                         Column(Modifier.clip(MaterialTheme.shapes.medium).combinedClickable(onLongClick = { picked = picked + g.list.map { it.id } }) { openKey = g.key }) {
                             Thumb(vm, g.list[0], Modifier.fillMaxWidth().aspectRatio(1.15f).clip(MaterialTheme.shapes.medium))
                             Text(g.name, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${count(g.list.size)}, last ${shortFmt.format(Date(g.list[0].taken))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${count(g.list.size)}, ${Words.date("d MMM", g.list[0].taken)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                 }
             }
             else -> LazyVerticalGrid(GridCells.Adaptive(110.dp), Modifier.fillMaxSize(), contentPadding = PaddingValues(4.dp, 0.dp, 4.dp, bottom), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                for ((day, rs) in shown.groupBy { dayFmt.format(Date(it.taken)) }) {
+                for ((day, rs) in shown.groupBy { day(it.taken) }) {
                     item(key = "d$day", span = { GridItemSpan(maxLineSpan) }) { Text(day, Modifier.padding(12.dp, 14.dp, 12.dp, 6.dp), style = MaterialTheme.typography.titleSmall) }
                     items(rs, key = { it.id }) { r ->
                         val on = r.id in picked
@@ -182,21 +186,21 @@ fun Record.matches(q: String): Boolean = q.isBlank() || q.trim().split(" ").filt
     }
 
     cluster?.let { c -> ModalBottomSheet({ cluster = null }) {
-        Text("${count(c.size)} at ${placeName(c[0])}", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
+        Text("${placeName(c[0])}: ${count(c.size)}", Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleMedium)
         LazyVerticalGrid(GridCells.Adaptive(100.dp), Modifier.fillMaxWidth().padding(12.dp).navigationBarsPadding(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(c, key = { it.id }) { r -> Thumb(vm, r, Modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp)).clickable { cluster = null; vm.open(Screen.Photo(r.id)) }) }
         }
     } }
     if (exporting) ModalBottomSheet({ exporting = false }) {
         Column(Modifier.padding(horizontal = 8.dp).navigationBarsPadding()) {
-            Text("Download ${count(picked.size)}", Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.titleLarge)
-            Text("Saved in Download/Nishan, then ready to share.", Modifier.padding(horizontal = 14.dp, vertical = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${tr("Download as")}: ${count(picked.size)}", Modifier.padding(horizontal = 14.dp), style = MaterialTheme.typography.titleLarge)
+            Text(tr("Saved in Download/Phulwari, then ready to share."), Modifier.padding(horizontal = 14.dp, vertical = 2.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             for (k in ExportKind.entries) Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable {
                 val ids = picked; exporting = false; picked = emptySet()
-                val project = vm.photos.filter { it.id in ids }.map { it.project }.distinct().singleOrNull().orEmpty()
-                vm.export(k, ids, project.ifBlank { group?.name ?: "Photo report" }) { i -> runCatching { ctx.startActivity(Intent.createChooser(i, null)) } }
+                val same = vm.photos.filter { it.id in ids }.map { it.work }.distinct().singleOrNull().orEmpty()
+                vm.export(k, ids, (if (same.isBlank()) "" else Activities.name(same, Words.hi)).ifBlank { group?.name ?: tr("Photo report") }) { i -> runCatching { ctx.startActivity(Intent.createChooser(i, null)) } }
             }.padding(14.dp, 12.dp)) {
-                Text(k.label, style = MaterialTheme.typography.titleMedium); Text(k.about, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(tr(k.label), style = MaterialTheme.typography.titleMedium); Text(tr(k.about), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Spacer(Modifier.height(16.dp))
         }
@@ -204,8 +208,53 @@ fun Record.matches(q: String): Boolean = q.isBlank() || q.trim().split(" ").filt
     if (deleting) DeleteDialog(picked.size, { deleting = false }) { vm.delete(picked); picked = emptySet(); deleting = false }
 }
 
-fun count(n: Int) = if (n == 1) "1 photo" else "$n photos"
+fun count(n: Int) = photosWord(n)
 
-@Composable fun DeleteDialog(n: Int, close: () -> Unit, go: () -> Unit) = AlertDialog(close, title = { Text("Delete ${count(n)}?") },
-    text = { Text("This removes ${if (n == 1) "it" else "them"} from your phone's gallery too, along with the clean copy. It cannot be undone.") },
-    confirmButton = { TextButton(go) { Text("Delete", color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton(close) { Text("Keep") } })
+@Composable fun DeleteDialog(n: Int, close: () -> Unit, go: () -> Unit) = AlertDialog(close, title = { Text(if (Words.hi) "${count(n)} हटाएँ?" else "Delete ${count(n)}?") },
+    text = { Text(tr("This removes the photo from your phone's gallery too, along with the clean copy. It cannot be undone.")) },
+    confirmButton = { TextButton(go) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) } }, dismissButton = { TextButton(close) { Text(tr("Keep")) } })
+
+/** What is done today, what is left, and the month report. */
+@Composable private fun TodayTab(vm: AppVm, bottom: androidx.compose.ui.unit.Dp) {
+    val ctx = LocalContext.current
+    val c = MaterialTheme.colorScheme
+    var months by remember { mutableStateOf(false) }
+    val today = day(System.currentTimeMillis())
+    val list = vm.photos.filter { !it.imported && day(it.taken) == today }
+    val daily = vm.settings.daily
+    val extra = list.map { it.work }.filter { it !in daily }.distinct()
+    fun go(w: String) { vm.set { it.copy(work = w, present = "") }; vm.back() }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = bottom), Arrangement.spacedBy(10.dp)) {
+        Text(today, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleLarge)
+        for (w in daily + extra) {
+            val rs = list.filter { it.work == w }; val done = rs.isNotEmpty()
+            Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(c.surfaceContainer).clickable { if (done) vm.open(Screen.Photo(rs[0].id)) else go(w) }.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(46.dp).clip(CircleShape).background(if (done) c.primary else c.surfaceVariant), Alignment.Center) {
+                    Icon(if (done) Icons.Rounded.Check else workIcon(w), null, tint = if (done) c.onPrimary else c.onSurfaceVariant)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                    Text(if (w.isBlank()) tr("Photo") else Activities.name(w, Words.hi), style = MaterialTheme.typography.titleMedium)
+                    Text(if (done) "${Words.date("h:mm a", rs[0].taken)}, ${count(rs.size)}" + (rs[0].present.takeIf { it.isNotBlank() }?.let { ", ${tr("Present")} $it" } ?: "") else tr("Tap to take the photo"),
+                        style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+                }
+                if (done) Thumb(vm, rs[0], Modifier.size(56.dp).clip(MaterialTheme.shapes.small), 200) else Icon(Icons.Rounded.PhotoCamera, null, tint = c.secondary)
+            }
+        }
+        if (vm.photos.isNotEmpty()) {
+            Text(tr("Month report"), Modifier.padding(top = 14.dp), style = MaterialTheme.typography.titleLarge)
+            Text(tr("A PDF with a summary table and one photo of each work a day."), style = MaterialTheme.typography.bodyMedium, color = c.onSurfaceVariant)
+            Button({ months = true }, enabled = vm.progress == null) { Icon(Icons.Rounded.Download, null, Modifier.size(20.dp)); Text(tr("Month report"), Modifier.padding(start = 10.dp)) }
+        }
+    }
+    if (months) AlertDialog({ months = false }, title = { Text(tr("Which month?")) }, text = {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            for (m in vm.months) {
+                val rs = vm.photos.filter { me.khanamir.nishan.monthKey(it.taken) == m }
+                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { months = false; vm.monthReport(m) { i -> runCatching { ctx.startActivity(Intent.createChooser(i, null)) } } }.padding(8.dp, 14.dp), Arrangement.SpaceBetween) {
+                    Text(Words.date("MMMM yyyy", rs[0].taken), style = MaterialTheme.typography.titleMedium); Text(count(rs.size), color = c.onSurfaceVariant)
+                }
+            }
+        }
+    }, confirmButton = { TextButton({ months = false }) { Text(tr("Cancel")) } })
+}

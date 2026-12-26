@@ -50,4 +50,22 @@ object Filters {
         Canvas(out).drawBitmap(src, 0f, 0f, paint(t))
         return out
     }
+
+    /** Covers faces with coarse blocks. Averages to at most 6 blocks across, so nothing can be recovered. */
+    fun hide(c: Canvas, src: Bitmap, spots: List<me.khanamir.nishan.core.Hide>, w: Float, h: Float, p: Paint) {
+        for (s in spots) {
+            val r = s.r * minOf(src.width, src.height)
+            val x0 = (s.x * src.width - r).toInt().coerceIn(0, src.width - 1); val y0 = (s.y * src.height - r).toInt().coerceIn(0, src.height - 1)
+            val x1 = (s.x * src.width + r).toInt().coerceIn(x0 + 1, src.width); val y1 = (s.y * src.height + r).toInt().coerceIn(y0 + 1, src.height)
+            var b = Bitmap.createBitmap(src, x0, y0, x1 - x0, y1 - y0)
+            // Halving averages every pixel; one big step would only sample a few.
+            while (minOf(b.width, b.height) > 12) b = Bitmap.createScaledBitmap(b, b.width / 2, b.height / 2, true)
+            b = Bitmap.createScaledBitmap(b, minOf(6, b.width), minOf(6, b.height), true)
+            val k = w / src.width; val q = Paint(p).apply { isFilterBitmap = false }
+            c.save()
+            c.clipPath(android.graphics.Path().apply { addCircle(s.x * w, s.y * h, r * k, android.graphics.Path.Direction.CW) })
+            c.drawBitmap(b, null, android.graphics.RectF(x0 * k, y0 * k, x1 * k, y1 * k), q)
+            c.restore()
+        }
+    }
 }

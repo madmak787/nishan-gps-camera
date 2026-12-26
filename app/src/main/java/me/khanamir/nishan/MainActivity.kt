@@ -16,6 +16,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -60,7 +62,11 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.delay
+import me.khanamir.nishan.core.Lang
+import me.khanamir.nishan.core.Words
+import me.khanamir.nishan.core.tr
 import me.khanamir.nishan.ui.Cam
+import me.khanamir.nishan.ui.CentreFields
 import me.khanamir.nishan.ui.CameraScreen
 import me.khanamir.nishan.ui.CheckScreen
 import me.khanamir.nishan.ui.EditScreen
@@ -81,7 +87,7 @@ class MainActivity : ComponentActivity() {
         setContent { Root(vm, volumeShots) }
     }
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
-        if ((code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_UP) && vm.screen == Screen.Camera) {
+        if ((code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_UP) && vm.screen == Screen.Camera && vm.settings.setup) {
             if (e.repeatCount == 0) volumeShots++
             return true
         }
@@ -103,7 +109,7 @@ class MainActivity : ComponentActivity() {
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.stopLive() }
     BackHandler(vm.stack.size > 1) { vm.back() }
     val asking = !cam || (!gps && !vm.settings.seen)
-    val darkUi = asking || vm.screen == Screen.Camera || vm.screen is Screen.Photo || vm.screen is Screen.Edit || isSystemInDarkTheme()
+    val darkUi = asking || vm.settings.setup && vm.screen.let { it == Screen.Camera } || vm.screen is Screen.Photo || vm.screen is Screen.Edit || isSystemInDarkTheme()
     val view = LocalView.current
     LaunchedEffect(darkUi) {
         WindowCompat.getInsetsController((ctx as ComponentActivity).window, view).run { isAppearanceLightStatusBars = !darkUi; isAppearanceLightNavigationBars = !darkUi }
@@ -111,7 +117,8 @@ class MainActivity : ComponentActivity() {
 
     NishanTheme(darkUi) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
-            if (asking) Welcome(vm) { cam = has(Manifest.permission.CAMERA); gps = loc(); if (gps) vm.startLive() }
+            if (!asking && !vm.settings.setup) Setup(vm)
+            else if (asking) Welcome(vm) { cam = has(Manifest.permission.CAMERA); gps = loc(); if (gps) vm.startLive() }
             else when (val s = vm.screen) {
                 Screen.Camera -> CameraScreen(vm, volume)
                 Screen.Library -> LibraryScreen(vm)
@@ -136,23 +143,24 @@ class MainActivity : ComponentActivity() {
     var asked by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asked = true; vm.set { it.copy(seen = true) }; refresh() }
     Column(Modifier.fillMaxSize().background(Cam.bg).systemBarsPadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
-        Spacer(Modifier.height(48.dp))
-        Text("Nishan", style = MaterialTheme.typography.headlineMedium, color = Cam.text)
-        Text("Photos that say where and when.", style = MaterialTheme.typography.bodyLarge, color = Cam.dim)
+        LanguagePick(vm)
         Spacer(Modifier.height(36.dp))
-        Why(Icons.Rounded.PhotoCamera, "Camera", "To take the photo.")
-        Why(Icons.Rounded.LocationOn, "Precise location", "To stamp the address, map and coordinates. Used only while the app is open.")
-        Why(Icons.Rounded.VerifiedUser, "No account, no ads", "Photos stay on your phone. The internet is used only for the map, address and weather.")
+        Text(if (Words.hi) "फुलवारी" else "Phulwari", style = MaterialTheme.typography.headlineMedium, color = Cam.text)
+        Text(tr("Photos that say where and when."), style = MaterialTheme.typography.bodyLarge, color = Cam.dim)
+        Spacer(Modifier.height(36.dp))
+        Why(Icons.Rounded.PhotoCamera, tr("Camera"), tr("To take the photo."))
+        Why(Icons.Rounded.LocationOn, tr("Precise location"), tr("To stamp the address, map and coordinates. Used only while the app is open."))
+        Why(Icons.Rounded.VerifiedUser, tr("No account, no ads"), tr("Photos stay on your phone. The internet is used only for the map, address and weather."))
         Spacer(Modifier.height(28.dp))
         Button({
             ask.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_MEDIA_LOCATION))
         }, Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Cam.orange, contentColor = Color(0xFF1C0A02))) {
-            Text("Allow and start", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Allow and start"), style = MaterialTheme.typography.titleMedium)
         }
         if (asked) {
             Spacer(Modifier.height(16.dp))
-            Text("The camera is still blocked. If Android does not ask again, allow it in the app's settings.", style = MaterialTheme.typography.bodyMedium, color = Cam.warn)
-            androidx.compose.material3.TextButton({ ctx.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }) { Text("Open app settings", color = Cam.text) }
+            Text(tr("The camera is still blocked. If Android does not ask again, allow it in the app's settings."), style = MaterialTheme.typography.bodyMedium, color = Cam.warn)
+            androidx.compose.material3.TextButton({ ctx.startActivity(Intent(ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))) }) { Text(tr("Open app settings"), color = Cam.text) }
         }
     }
 }
@@ -160,4 +168,18 @@ class MainActivity : ComponentActivity() {
 @Composable private fun Why(i: ImageVector, t: String, d: String) = Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.Start) {
     Icon(i, null, Modifier.size(26.dp), tint = Cam.orange); Spacer(Modifier.width(16.dp))
     Column { Text(t, style = MaterialTheme.typography.titleMedium, color = Cam.text); Text(d, style = MaterialTheme.typography.bodyMedium, color = Cam.dim) }
+}
+
+@Composable private fun LanguagePick(vm: AppVm) = Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    for ((hi, name) in listOf(true to "हिन्दी", false to "English")) Text(name, Modifier.background(if (Words.hi == hi) Cam.text else Cam.panel, MaterialTheme.shapes.small)
+        .clickable { vm.set { it.copy(hindi = hi, style = it.style.copy(lang = if (hi) Lang.HI else Lang.EN)) } }.padding(horizontal = 18.dp, vertical = 11.dp), color = if (Words.hi == hi) Cam.bg else Cam.text, style = MaterialTheme.typography.labelLarge)
+}
+
+@Composable private fun Setup(vm: AppVm) = Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(24.dp)) {
+    Text(tr("Your centre"), Modifier.padding(top = 28.dp), style = MaterialTheme.typography.headlineMedium)
+    Text(tr("This goes on every photo and report. You can change it later."), Modifier.padding(top = 4.dp, bottom = 20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    CentreFields(vm, Modifier.fillMaxWidth())
+    val any = vm.settings.run { centre.isNotBlank() || code.isNotBlank() || person.isNotBlank() }
+    Button({ vm.set { it.copy(setup = true) } }, Modifier.fillMaxWidth().padding(top = 24.dp).height(54.dp)) { Text(if (any) tr("Continue") else tr("Fill later"), style = MaterialTheme.typography.titleMedium) }
+    Text(tr("This is not a government app and does not send anything to Poshan Tracker."), Modifier.padding(top = 20.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

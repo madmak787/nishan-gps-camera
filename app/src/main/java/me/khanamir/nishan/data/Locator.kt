@@ -108,14 +108,21 @@ class Locator(private val ctx: Context) : LocationListener, SensorEventListener 
     }
     override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
 
-    suspend fun place(lat: Double, lon: Double, lang: Lang): Place? = withContext(Dispatchers.IO) {
+    suspend fun place(lat: Double, lon: Double, lang: Lang, tries: Int = 1): Place? {
+        repeat(tries) { i ->
+            lookUp(lat, lon, lang)?.let { return it }
+            if (i < tries - 1) kotlinx.coroutines.delay(1500)
+        }
+        return null
+    }
+    private suspend fun lookUp(lat: Double, lon: Double, lang: Lang): Place? = withContext(Dispatchers.IO) {
         if (!Geocoder.isPresent()) return@withContext null
         val g = Geocoder(ctx, Locale(lang.tag, "IN"))
-        val a: Address? = withTimeoutOrNull(9000) {
+        val a: Address? = withTimeoutOrNull(12_000) {
             if (Build.VERSION.SDK_INT >= 33) suspendCancellableCoroutine { k ->
                 g.getFromLocation(lat, lon, 1, object : Geocoder.GeocodeListener {
                     override fun onGeocode(l: MutableList<Address>) { if (k.isActive) k.resume(l.firstOrNull()) }
-                    override fun onError(m: String?) { if (k.isActive) k.resume(null) }
+                    override fun onError(m: String?) { android.util.Log.w("Phulwari", "address: $m"); if (k.isActive) k.resume(null) }
                 })
             } else @Suppress("DEPRECATION") runCatching { g.getFromLocation(lat, lon, 1)?.firstOrNull() }.getOrNull()
         }

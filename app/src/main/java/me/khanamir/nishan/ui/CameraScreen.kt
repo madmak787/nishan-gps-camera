@@ -48,6 +48,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesomeMotion
@@ -103,10 +105,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -123,6 +127,9 @@ import me.khanamir.nishan.core.Geo
 import me.khanamir.nishan.core.Ratio
 import me.khanamir.nishan.core.Record
 import me.khanamir.nishan.core.Tune
+import me.khanamir.nishan.core.Activities
+import me.khanamir.nishan.core.Words
+import me.khanamir.nishan.core.tr
 import me.khanamir.nishan.render.Assets
 import me.khanamir.nishan.render.Filters
 import java.util.Locale
@@ -131,7 +138,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.math.abs
 
-private enum class Tray { NONE, STAMP, LOOK, DETAILS }
+private enum class Tray { NONE, WORK, STAMP, LOOK, DETAILS }
 
 private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancellableCoroutine { k ->
     val f = ProcessCameraProvider.getInstance(c)
@@ -171,7 +178,7 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
             val preview = Preview.Builder().setResolutionSelector(sel).build().also { it.surfaceProvider = view.surfaceProvider }
             camera = p.bindToLifecycle(owner, use, preview, capture)
             zoom = 1f
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = "The camera could not start. Close other camera apps and try again." }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { problem = tr("The camera could not start. Close other camera apps and try again.") }
     }
     DisposableEffect(Unit) {
         val o = object : OrientationEventListener(ctx) {
@@ -223,7 +230,7 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
                     })
                 }
                 vm.shoot(bytes, rot, r, wasFront)
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { vm.message = "The photo could not be taken. Try again." }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { vm.message = tr("The photo could not be taken. Try again.") }
             finally { count = 0; firing = false }
         }
     }
@@ -241,14 +248,14 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
     Column(Modifier.fillMaxSize().background(Cam.bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Tool(listOf(Icons.Rounded.FlashOff, Icons.Rounded.FlashAuto, Icons.Rounded.FlashOn, Icons.Rounded.FlashlightOn)[st.flash.coerceIn(0, 3)],
-                "Flash " + listOf("off", "auto", "on", "torch")[st.flash.coerceIn(0, 3)], st.flash != 0) { vm.set { it.copy(flash = (it.flash + 1) % 4) } }
-            Tool(when (st.timer) { 0 -> Icons.Rounded.TimerOff; 3 -> Icons.Rounded.Timer3; 10 -> Icons.Rounded.Timer10; else -> Icons.Rounded.Timer }, "Timer ${st.timer} seconds", st.timer != 0) {
+                tr("Flash") + " " + listOf("off", "auto", "on", "torch")[st.flash.coerceIn(0, 3)], st.flash != 0) { vm.set { it.copy(flash = (it.flash + 1) % 4) } }
+            Tool(when (st.timer) { 0 -> Icons.Rounded.TimerOff; 3 -> Icons.Rounded.Timer3; 10 -> Icons.Rounded.Timer10; else -> Icons.Rounded.Timer }, "${tr("Timer")} ${st.timer}", st.timer != 0) {
                 vm.set { it.copy(timer = when (it.timer) { 0 -> 3; 3 -> 10; else -> 0 }) } }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { vm.set { it.copy(ratio = Ratio.entries[(it.ratio.ordinal + 1) % 3]) } }
-                .semantics { contentDescription = "Photo shape ${st.ratio.label}" }, Alignment.Center) { Text(st.ratio.label, color = Cam.text, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
-            Tool(Icons.Rounded.Grid3x3, "Grid", st.grid) { vm.set { it.copy(grid = !it.grid) } }
-            if (previous != null) Tool(Icons.Rounded.AutoAwesomeMotion, "Show the last photo from here", ghost) { ghost = !ghost }
-            Tool(Icons.Rounded.Settings, "Settings", false) { vm.open(Screen.Settings) }
+                .semantics { contentDescription = "${tr("Photo shape")} ${st.ratio.label}" }, Alignment.Center) { Text(st.ratio.label, color = Cam.text, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 18.sp) }
+            Tool(Icons.Rounded.Grid3x3, tr("Grid"), st.grid) { vm.set { it.copy(grid = !it.grid) } }
+            if (previous != null) Tool(Icons.Rounded.AutoAwesomeMotion, tr("Show the last photo from here"), ghost) { ghost = !ghost }
+            Tool(Icons.Rounded.Settings, tr("Settings"), false) { vm.open(Screen.Settings) }
         }
 
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), Alignment.Center) {
@@ -289,37 +296,40 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
                 if (blink.value > 0f) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = blink.value)))
                 if (count > 0) Text("$count", Modifier.align(Alignment.Center), color = Color.White, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 120.sp)
                 problem?.let { Text(it, Modifier.align(Alignment.Center).padding(28.dp), color = Cam.text, style = MaterialTheme.typography.bodyLarge) }
+                val z = camera?.cameraInfo?.zoomState?.value
+                if (z != null) Column(Modifier.align(if (st.style.top) Alignment.BottomEnd else Alignment.TopEnd).padding(8.dp), Arrangement.spacedBy(6.dp)) {
+                    val steps = listOf(z.minZoomRatio, 1f, 2f).filter { it >= z.minZoomRatio && it <= z.maxZoomRatio }.distinct()
+                    if (steps.size > 1) for (v in steps) {
+                        val on = abs(zoom - v) < .05f
+                        Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) Cam.text else Color(0xB30B1316)).clickable { zoom = v; camera?.cameraControl?.setZoomRatio(v) }, Alignment.Center) {
+                            Text(if (v < 1f) String.format(Locale.US, "%.1f", v).removePrefix("0") else "${v.toInt()}x", color = if (on) Cam.bg else Cam.text, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                        }
+                    }
+                }
                 GpsChip(vm, rec, Modifier.align(if (st.style.top) Alignment.BottomStart else Alignment.TopStart).padding(10.dp))
             }
         }
 
         Column(Modifier.fillMaxWidth().heightIn(min = 184.dp), verticalArrangement = Arrangement.Center) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                for ((t, l) in listOf(Tray.STAMP to "Stamp", Tray.LOOK to "Filter", Tray.DETAILS to "Details")) Pill(l, tray == t) { tray = if (tray == t) Tray.NONE else t }
-                Spacer(Modifier.weight(1f))
-                val z = camera?.cameraInfo?.zoomState?.value
-                if (tray == Tray.NONE && z != null) for (v in listOf(z.minZoomRatio, 1f, 2f).filter { it >= z.minZoomRatio && it <= z.maxZoomRatio }.map { if (it < 1f) it else maxOf(1f, it) }.distinct()) {
-                    val on = abs(zoom - v) < .05f
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(if (on) Cam.text else Cam.panel).clickable { zoom = v; camera?.cameraControl?.setZoomRatio(v) }, Alignment.Center) {
-                        Text(if (v < 1f) String.format(Locale.US, "%.1f", v).removePrefix("0") else "${v.toInt()}x", color = if (on) Cam.bg else Cam.text, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                    }
-                }
+                for ((t, l) in listOf(Tray.WORK to tr("Work"), Tray.STAMP to tr("Stamp"), Tray.LOOK to tr("Filter"), Tray.DETAILS to tr("Details"))) Pill(l, tray == t) { tray = if (tray == t) Tray.NONE else t }
             }
             when (tray) {
                 Tray.NONE -> Row(Modifier.fillMaxWidth().padding(horizontal = 26.dp, vertical = 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                     val last = vm.photos.firstOrNull()
-                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)).background(Cam.panel).clickable(onClickLabel = "Open photos") { vm.open(Screen.Library) }, Alignment.Center) {
-                        if (last != null) Thumb(vm, last, Modifier.fillMaxSize(), 200) else Icon(Icons.Rounded.PhotoLibrary, "Photos", tint = Cam.text)
+                    Box(Modifier.size(58.dp).clip(RoundedCornerShape(14.dp)).background(Cam.panel).clickable(onClickLabel = tr("Open photos")) { vm.open(Screen.Library) }, Alignment.Center) {
+                        if (last != null) Thumb(vm, last, Modifier.fillMaxSize(), 200) else Icon(Icons.Rounded.PhotoLibrary, tr("Photos"), tint = Cam.text)
                         if (vm.working > 0) Box(Modifier.fillMaxSize().background(Color(0x99000000)), Alignment.Center) { CircularProgressIndicator(Modifier.size(26.dp), color = Cam.orange, strokeWidth = 3.dp) }
                     }
                     Shutter(firing) { fire() }
-                    Box(Modifier.size(58.dp).clip(CircleShape).background(Cam.panel).clickable { front = !front }, Alignment.Center) { Icon(Icons.Rounded.Cameraswitch, "Switch camera", tint = Cam.text) }
+                    Box(Modifier.size(58.dp).clip(CircleShape).background(Cam.panel).clickable { front = !front }, Alignment.Center) { Icon(Icons.Rounded.Cameraswitch, tr("Switch camera"), tint = Cam.text) }
                 }
+                Tray.WORK -> WorkTray(st.work) { w -> vm.set { it.copy(work = if (it.work == w) "" else w, present = if (it.work == w) it.present else "") }; tray = Tray.NONE }
                 Tray.STAMP -> Box(Modifier.fillMaxWidth()) {
                     Column {
                         TemplateRow(vm, rec, st.style, Assets(vm.map, vm.logo.takeIf { st.style.logo }), PaddingValues(horizontal = 12.dp), true) { t -> vm.style { it.copy(template = t) } }
                         Row(Modifier.padding(horizontal = 4.dp)) {
-                            TextButton({ vm.open(Screen.StampEditor) }) { Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp), tint = Cam.text); Spacer(Modifier.width(8.dp)); Text("Change what it shows", color = Cam.text) }
+                            TextButton({ vm.open(Screen.StampEditor) }) { Icon(Icons.Rounded.Tune, null, Modifier.size(18.dp), tint = Cam.text); Spacer(Modifier.width(8.dp)); Text(tr("Change what it shows"), color = Cam.text) }
                         }
                     }
                 }
@@ -350,12 +360,12 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
 @Composable private fun GpsChip(vm: AppVm, r: Record, m: Modifier) {
     val acc = r.acc
     val (c, t) = when {
-        !vm.locator.enabled -> Cam.warn to "Turn on location"
-        r.mock -> Cam.warn to "Test location in use"
-        !r.hasFix -> Cam.warn to "Finding you"
+        !vm.locator.enabled -> Cam.warn to tr("Turn on location")
+        r.mock -> Cam.warn to tr("Test location in use")
+        !r.hasFix -> Cam.warn to tr("Finding you")
         acc!! <= 15 -> Cam.good to "GPS ±${acc.toInt().coerceAtLeast(1)} m"
-        acc <= 60 -> Cam.good to "GPS ±${acc.toInt()} m, improving"
-        else -> Cam.warn to "Rough, ±${acc.toInt()} m"
+        acc <= 60 -> Cam.good to "GPS ±${acc.toInt()} m, ${tr("improving")}"
+        else -> Cam.warn to "${tr("Rough")} ±${acc.toInt()} m"
     }
     Row(m.clip(RoundedCornerShape(8.dp)).background(Color(0xB30B1316)).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.LocationOn, null, Modifier.size(15.dp), tint = c); Spacer(Modifier.width(5.dp)); Text(t, color = Cam.text, style = MaterialTheme.typography.labelMedium)
@@ -363,7 +373,7 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
 }
 
 @Composable private fun Shutter(busy: Boolean, fire: () -> Unit) = Box(Modifier.size(82.dp).clip(CircleShape).border(4.dp, Cam.text, CircleShape)
-    .clickable(enabled = !busy, role = Role.Button, onClick = fire).semantics { contentDescription = "Take photo" }, Alignment.Center) {
+    .clickable(enabled = !busy, role = Role.Button, onClick = fire).semantics { contentDescription = tr("Take photo") }, Alignment.Center) {
     Box(Modifier.size(if (busy) 52.dp else 64.dp).clip(CircleShape).background(Cam.orange))
 }
 
@@ -379,17 +389,30 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
     val colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Cam.text, unfocusedTextColor = Cam.text, focusedBorderColor = Cam.orange, unfocusedBorderColor = Cam.line, focusedLabelColor = Cam.orange, unfocusedLabelColor = Cam.dim, cursorColor = Cam.orange)
     Column(Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(st.project, { v -> vm.set { it.copy(project = v.take(40)) } }, Modifier.weight(1f), label = { Text("Project") }, singleLine = true, colors = colors)
-            OutlinedTextField(st.note, { v -> vm.set { it.copy(note = v.take(120)) } }, Modifier.weight(1f), label = { Text("Note") }, singleLine = true, colors = colors)
+            OutlinedTextField(st.present, { v -> vm.set { it.copy(present = v.filter(Char::isDigit).take(4)) } }, Modifier.weight(1f), label = { Text(tr("People present")) }, singleLine = true, colors = colors, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+            OutlinedTextField(st.note, { v -> vm.set { it.copy(note = v.take(120)) } }, Modifier.weight(1f), label = { Text(tr("Note")) }, singleLine = true, colors = colors)
         }
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("This place", color = Cam.dim, style = MaterialTheme.typography.labelSmall)
-                Text(if (r.hasFix) placeName(r) else "Finding you", color = Cam.text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr("This place"), color = Cam.dim, style = MaterialTheme.typography.labelSmall)
+                Text(if (r.hasFix) placeName(r) else tr("Finding you"), color = Cam.text, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (r.spot.isNotBlank()) Icon(Icons.Rounded.Check, "Saved place", tint = Cam.good)
-            else TextButton({ naming = true }, enabled = r.hasFix) { Text("Name this place", color = if (r.hasFix) Cam.orange else Cam.dim) }
+            if (r.spot.isNotBlank()) Icon(Icons.Rounded.Check, tr("Saved place"), tint = Cam.good)
+            else TextButton({ naming = true }, enabled = r.hasFix) { Text(tr("Name this place"), color = if (r.hasFix) Cam.orange else Cam.dim) }
         }
     }
-    if (naming && r.hasFix) { val at = remember { r.lat!! to r.lon!! }; NamePlace(vm, at.first, at.second, "Medical store") { naming = false } }
+    if (naming && r.hasFix) { val at = remember { r.lat!! to r.lon!! }; NamePlace(vm, at.first, at.second, tr("Anganwadi centre")) { naming = false } }
+}
+
+/** Two rows of large buttons, one for each kind of work. */
+@Composable private fun WorkTray(now: String, pick: (String) -> Unit) = Column(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
+    for (row in Activities.all.chunked(6)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (a in row) {
+            val on = a.id == now
+            Column(Modifier.size(104.dp, 74.dp).clip(RoundedCornerShape(12.dp)).background(if (on) Cam.orange else Cam.panel).clickable { pick(a.id) }.semantics { selected = on }.padding(6.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+                Icon(workIcon(a.id), null, Modifier.size(24.dp), tint = if (on) Cam.bg else Cam.text)
+                Text(if (Words.hi) a.hi else a.en, color = if (on) Cam.bg else Cam.text, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+    }
 }

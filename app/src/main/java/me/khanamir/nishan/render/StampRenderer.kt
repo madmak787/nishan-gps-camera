@@ -18,6 +18,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
 import me.khanamir.nishan.R
+import me.khanamir.nishan.core.Activities
 import me.khanamir.nishan.core.CoordFmt
 import me.khanamir.nishan.core.Geo
 import me.khanamir.nishan.core.Lang
@@ -91,14 +92,18 @@ class StampRenderer(ctx: Context) {
     private val hindi = mapOf(
         "Location not available" to "लोकेशन उपलब्ध नहीं", "Address pending" to "पता बाद में जुड़ेगा",
         "Test location" to "नकली लोकेशन", "Imported photo" to "गैलरी से ली गई फोटो",
-        "Project" to "प्रोजेक्ट", "Site" to "स्थान", "Address" to "पता", "Position" to "निर्देशांक", "Date" to "तारीख",
+        "Present" to "उपस्थित", "Centre" to "केंद्र", "Site" to "स्थान", "Address" to "पता", "Position" to "निर्देशांक", "Date" to "तारीख",
         "Accuracy" to "सटीकता", "Height" to "ऊँचाई", "Facing" to "दिशा", "Weather" to "मौसम", "Taken by" to "फोटो",
         "Remarks" to "टिप्पणी", "Plus code" to "प्लस कोड", "Latitude" to "अक्षांश", "Longitude" to "देशांतर", "Time" to "समय",
         "Photo record" to "फोटो रिकॉर्ड", "Air quality" to "वायु गुणवत्ता",
     )
     private fun t(k: String, s: StampStyle) = if (s.lang == Lang.HI) hindi[k] ?: k else k
 
-    private fun title(r: Record, s: StampStyle): String {
+    private fun title(r: Record, s: StampStyle): String = if (r.work.isNotBlank()) Activities.name(r.work, s.lang == Lang.HI) else site(r, s)
+    /** Second line when the first one names the work. */
+    private fun sub(r: Record, s: StampStyle): String = if (r.work.isBlank()) r.centre else if (r.centre.isNotBlank()) centre(r) else site(r, s)
+    private fun centre(r: Record) = r.centre + if (r.code.isBlank()) "" else " (${r.code})"
+    private fun site(r: Record, s: StampStyle): String {
         val f = Geo.flag(r.place.cc)
         return when {
             r.spot.isNotBlank() -> r.spot
@@ -108,7 +113,7 @@ class StampRenderer(ctx: Context) {
         }
     }
     private fun address(r: Record, s: StampStyle): String =
-        if (!s.address || !r.hasFix) "" else r.place.address.ifBlank { if (r.spot.isNotBlank()) r.place.title else "" }
+        if (!s.address || !r.hasFix) "" else r.place.address.ifBlank { if (r.spot.isNotBlank() || r.work.isNotBlank()) r.place.title else "" }
     private fun coords(r: Record, s: StampStyle): String =
         if (!s.coords || !r.hasFix) "" else Geo.format(r.lat!!, r.lon!!, s.coord)
     private fun extras(r: Record, s: StampStyle): String = buildList {
@@ -119,7 +124,7 @@ class StampRenderer(ctx: Context) {
         if (s.aqi && r.aqi.isNotBlank()) add("AQI ${r.aqi}")
         if (s.plus && r.hasFix) add(Geo.shortPlus(r.lat!!, r.lon!!))
     }.joinToString("   ")
-    private fun remark(r: Record) = listOf(r.project, r.note, r.person).filter { it.isNotBlank() }.joinToString("  |  ")
+    private fun remark(r: Record, s: StampStyle) = listOf(if (r.present.isBlank()) "" else "${t("Present", s)}: ${r.present}", r.note, r.person).filter { it.isNotBlank() }.joinToString("  |  ")
     /** Never optional: a test location or an imported picture must say so. */
     private fun warn(r: Record, s: StampStyle) =
         listOfNotNull(if (r.mock) t("Test location", s) else null, if (r.imported) t("Imported photo", s) else null).joinToString("  |  ")
@@ -222,11 +227,12 @@ class StampRenderer(ctx: Context) {
         val tw = pw - tx - pad - if (qrW > 0) qrW + 8 * u else 0f
         val items = buildList {
             add(Item(lay(title(r, s), 14.4f * u, bold, white, tw - if (lg) 40 * u else 0f, 2, lead = .86f)))
+            sub(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 11.6f * u, semi, white, tw, 2, lead = .86f))) }
             address(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.2f * u, body, soft, tw, 3, lead = .86f), 1 * u)) }
             coords(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 12.6f * u, num, white, tw, 2), 3 * u)) }
             if (s.date) add(Item(lay("${date(r, s)}  ${time(r, s)}  ${zone(r)}", 11.2f * u, semi, white, tw, 2, lead = .86f), 1.5f * u))
             extras(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 11.6f * u, num, soft, tw, 2), 2 * u)) }
-            remark(r).let { if (it.isNotBlank()) add(Item(lay(it, 10.4f * u, semi, soft, tw, 2, lead = .86f), 2 * u)) }
+            remark(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.4f * u, semi, soft, tw, 2, lead = .86f), 2 * u)) }
             warn(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.4f * u, bold, amber, tw), 2 * u)) }
         }
         val inner = max(items.height(), max(if (s.map) 84 * u else 0f, qrW))
@@ -249,6 +255,7 @@ class StampRenderer(ctx: Context) {
         val lab = { k: String -> lay(t(k, s), 8 * u, body, mute, tw / 2) }
         val top = buildList {
             add(Item(lay(title(r, s), 14.5f * u, bold, ink, tw, 2, lead = .86f)))
+            sub(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 11 * u, semi, ink, tw, 2, lead = .86f))) }
             address(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 9.4f * u, body, mute, tw, 2, lead = .86f), 1 * u)) }
         }
         val grid = s.coords && r.hasFix
@@ -259,7 +266,7 @@ class StampRenderer(ctx: Context) {
             // The QR code takes the date's place on the stub, so the date moves here.
             if (s.date && s.qr && r.hasFix) add(Item(lay("${date(r, s)}  ${time(r, s)}", 10.6f * u, semi, ink, tw, 2, lead = .86f), 3 * u))
             extras(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.6f * u, num, mute, tw, 2), 3 * u)) }
-            remark(r).let { if (it.isNotBlank()) add(Item(lay(it, 9.6f * u, semi, ink, tw, 2, lead = .86f), 1 * u)) }
+            remark(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 9.6f * u, semi, ink, tw, 2, lead = .86f), 1 * u)) }
             warn(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 9.6f * u, bold, 0xFFB3261E.toInt(), tw), 1 * u)) }
         }
         val gridH = if (grid) 5 * u + la.height + laV!!.height else 0f
@@ -309,9 +316,10 @@ class StampRenderer(ctx: Context) {
         val wd = lay(fmt("EEEE", r.taken, s), 13 * u, semi, white, max(40 * u, pw - dx - 4 * u), shadow = true)
         val items = buildList {
             add(Item(lay(title(r, s), 14.5f * u, bold, white, pw - 6 * u, 2, true, lead = .86f), 1 * u))
+            sub(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 11.6f * u, semi, white, pw - 6 * u, 1, true))) }
             address(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.6f * u, semi, white, pw - 6 * u, 2, true, lead = .86f), 1 * u)) }
             coords(r, s).let { if (it.isNotBlank()) add(Item(lay(listOf(it, extras(r, s)).filter(String::isNotBlank).joinToString("   "), 12.4f * u, num, white, pw - 6 * u, 2, true), 2 * u)) }
-            remark(r).let { if (it.isNotBlank()) add(Item(lay(it, 10.6f * u, semi, white, pw - 6 * u, 2, true), 1 * u)) }
+            remark(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.6f * u, semi, white, pw - 6 * u, 2, true), 1 * u)) }
             warn(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.6f * u, bold, amber, pw - 6 * u, 1, true), 1 * u)) }
         }
         val h = (if (s.date) big.height else 0) + items.height() + 4 * u
@@ -339,7 +347,7 @@ class StampRenderer(ctx: Context) {
             fun row(k: String, v: String, f: Typeface = semi, lines: Int = 2) {
                 if (v.isNotBlank()) add(lay(t(k, s), 9.6f * u, body, 0xFFB9C8CB.toInt(), lw) to lay(v, 10.8f * u, f, white, tw, lines, lead = .86f))
             }
-            row("Site", title(r, s)); row("Address", address(r, s), body, 3); row("Position", coords(r, s), num)
+            row("Centre", if (r.centre.isBlank()) "" else centre(r)); row("Present", r.present, num); row("Site", site(r, s)); row("Address", address(r, s), body, 3); row("Position", coords(r, s), num)
             if (s.date) row("Date", "${date(r, s)}, ${time(r, s)}")
             if (s.acc && r.acc != null) row("Accuracy", "±${max(1, Math.round(r.acc))} m", num)
             if (s.bearing && r.bearing != null) row("Facing", Geo.compass(r.bearing), num)
@@ -349,7 +357,7 @@ class StampRenderer(ctx: Context) {
             if (s.plus && r.hasFix) row("Plus code", Geo.shortPlus(r.lat!!, r.lon!!), num)
             row("Taken by", r.person); row("Remarks", r.note, body, 3)
         }
-        val head = lay(r.project.ifBlank { t("Photo record", s) }, 14 * u, bold, 0xFF16262C.toInt(), pw - pad * 2 - 60 * u)
+        val head = lay(if (r.work.isBlank()) t("Photo record", s) else title(r, s), 14 * u, bold, 0xFF16262C.toInt(), pw - pad * 2 - 60 * u)
         val warning = warn(r, s).let { if (it.isBlank()) null else lay(it, 10.4f * u, bold, amber, pw - pad * 2) }
         val headH = head.height + 8 * u
         val gap = 2.5f * u
@@ -383,10 +391,11 @@ class StampRenderer(ctx: Context) {
         val tw = pw - d - 14 * u
         val items = buildList {
             add(Item(lay(title(r, s), 15 * u, bold, white, tw, 2, true, lead = .86f)))
+            sub(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 11.4f * u, semi, white, tw, 2, true, lead = .86f))) }
             address(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10 * u, semi, white, tw, 2, true, lead = .86f), 1 * u)) }
             coords(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 12 * u, num, white, tw, 2, true), 2 * u)) }
             extras(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 11.4f * u, num, white, tw, 2, true), 1 * u)) }
-            remark(r).let { if (it.isNotBlank()) add(Item(lay(it, 10.2f * u, semi, white, tw, 1, true), 1 * u)) }
+            remark(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.2f * u, semi, white, tw, 1, true), 1 * u)) }
             warn(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.2f * u, bold, amber, tw, 1, true), 1 * u)) }
         }
         val h = max(d, items.height())
@@ -423,9 +432,10 @@ class StampRenderer(ctx: Context) {
         val ti = lay(title(r, s), 12.4f * u, bold, white, iw - if (dt == null) 0f else dt.getLineWidth(0) + 8 * u)
         val line = listOf(coords(r, s), extras(r, s)).filter { it.isNotBlank() }.joinToString("   ")
         val items = buildList {
+            sub(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.4f * u, semi, white, iw))) }
             address(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 9.6f * u, body, soft, iw, 1), 0f)) }
             if (line.isNotBlank()) add(Item(lay(line, 11.4f * u, num, white, iw, 2), 1 * u))
-            remark(r).let { if (it.isNotBlank()) add(Item(lay(it, 9.8f * u, semi, soft, iw), 1 * u)) }
+            remark(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 9.8f * u, semi, soft, iw), 1 * u)) }
             warn(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 9.8f * u, bold, amber, iw), 1 * u)) }
         }
         val h = pad * 1.5f + ti.height + items.height()
@@ -442,7 +452,7 @@ class StampRenderer(ctx: Context) {
     private fun minimal(pw: Float, r: Record, s: StampStyle, u: Float): Block {
         val items = buildList {
             coords(r, s).let { add(Item(lay(it.ifBlank { title(r, s) }, 16 * u, numB, white, pw, 2, true))) }
-            val second = listOf(if (r.spot.isNotBlank()) r.spot else r.place.area, if (s.date) "${fmt("d MMM yyyy", r.taken, s)}, ${time(r, s)}" else "")
+            val second = listOf(if (r.work.isNotBlank()) title(r, s) else "", if (r.spot.isNotBlank()) r.spot else r.place.area, if (s.date) "${fmt("d MMM yyyy", r.taken, s)}, ${time(r, s)}" else "")
                 .filter { it.isNotBlank() }.joinToString("   ")
             if (second.isNotBlank()) add(Item(lay(second, 11 * u, semi, white, pw, 2, true), 0f))
             warn(r, s).let { if (it.isNotBlank()) add(Item(lay(it, 10.4f * u, bold, amber, pw, 1, true), 1 * u)) }

@@ -38,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import me.khanamir.nishan.R
+import me.khanamir.nishan.core.tr
 
 val Mukta = FontFamily(Font(R.font.mukta_regular), Font(R.font.mukta_semibold, FontWeight.SemiBold), Font(R.font.mukta_bold, FontWeight.Bold))
 val Rajdhani = FontFamily(Font(R.font.rajdhani_semibold, FontWeight.SemiBold), Font(R.font.rajdhani_bold, FontWeight.Bold))
@@ -74,7 +75,7 @@ private val type = Typography(
 
 @Composable fun Bar(title: String, onBack: () -> Unit, sub: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+        IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Back")) }
         Column(Modifier.weight(1f).padding(start = 4.dp)) {
             Text(title, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -91,7 +92,7 @@ private val type = Typography(
             val on = o == value
             Box(Modifier.weight(1f).heightIn(min = 42.dp).clip(RoundedCornerShape(8.dp)).background(if (on) c.primary else Color.Transparent)
                 .clickable(role = Role.RadioButton) { onPick(o) }.semantics { selected = on }.padding(horizontal = 6.dp, vertical = 8.dp), Alignment.Center) {
-                Text(label(o), style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr(label(o)), style = MaterialTheme.typography.labelLarge, color = if (on) c.onPrimary else c.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

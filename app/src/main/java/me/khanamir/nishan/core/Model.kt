@@ -36,7 +36,7 @@ enum class Ratio(val label: String, val v: Float) { R34("3:4", 3f / 4), R916("9:
 enum class TimeSource(val label: String) {
     NETWORK("Network time"), SATELLITE("Satellite time"), PHONE("Phone clock"), PHOTO("From the photo")
 }
-enum class FolderBy(val label: String) { PLACE("Place"), PLACE_DATE("Place and date"), PROJECT("Project") }
+enum class FolderBy(val label: String) { PLACE_WORK("Place and work"), PLACE("Place"), PLACE_DATE("Place and date") }
 
 data class Tune(val filter: String = "none", val bright: Float = 0f, val contrast: Float = 0f, val sat: Float = 0f, val warm: Float = 0f) {
     val plain get() = this == Tune()
@@ -54,7 +54,7 @@ data class StampStyle(
     val mapStyle: MapStyle = MapStyle.SATELLITE,
     val zoom: Int = 17,
     val coord: CoordFmt = CoordFmt.DECIMAL,
-    val lang: Lang = Lang.EN,
+    val lang: Lang = Lang.HI,
     val h24: Boolean = false,
     val top: Boolean = false,
     val scale: Float = 1f,
@@ -62,7 +62,7 @@ data class StampStyle(
     val accent: Int = 0xFFFF6A2B.toInt(),
     val map: Boolean = true, val address: Boolean = true, val coords: Boolean = true,
     val plus: Boolean = false, val date: Boolean = true, val alt: Boolean = false,
-    val acc: Boolean = true, val bearing: Boolean = true, val weather: Boolean = true,
+    val acc: Boolean = true, val bearing: Boolean = false, val weather: Boolean = false,
     val aqi: Boolean = false, val qr: Boolean = false, val logo: Boolean = true,
 ) {
     fun json(): JSONObject = JSONObject().put("template", template.name).put("mapStyle", mapStyle.name)
@@ -92,6 +92,8 @@ data class StampStyle(
 inline fun <reified T : Enum<T>> enumOf(name: String?, default: T): T =
     enumValues<T>().firstOrNull { it.name == name } ?: default
 
+data class Hide(val x: Float, val y: Float, val r: Float)
+
 /** Everything known about a photo. The stamp is drawn from this, never from free-typed coordinates. */
 data class Record(
     val id: Long = 0,
@@ -102,11 +104,15 @@ data class Record(
     val lat: Double? = null, val lon: Double? = null, val acc: Float? = null, val alt: Double? = null,
     val bearing: Float? = null,
     val place: Place = Place(),
-    val spot: String = "", val project: String = "", val note: String = "", val person: String = "",
+    /** Activity id from [Activities], or empty. */
+    val work: String = "", val present: String = "", val centre: String = "", val code: String = "",
+    val spot: String = "", val note: String = "", val person: String = "",
     val temp: String = "", val aqi: String = "",
     val timeSource: TimeSource = TimeSource.PHONE,
     val mock: Boolean = false, val imported: Boolean = false, val edited: Boolean = false,
     val tune: Tune = Tune(), val style: StampStyle = StampStyle(),
+    /** Hidden faces: x, y as a share of width and height, radius as a share of the short side. */
+    val hide: List<Hide> = emptyList(),
     val folder: String = "", val w: Int = 0, val h: Int = 0,
 ) {
     val hasFix get() = lat != null && lon != null
@@ -115,26 +121,28 @@ data class Record(
         .put("lat", lat ?: JSONObject.NULL).put("lon", lon ?: JSONObject.NULL)
         .put("acc", acc?.toDouble() ?: JSONObject.NULL).put("alt", alt ?: JSONObject.NULL)
         .put("bearing", bearing?.toDouble() ?: JSONObject.NULL).put("place", place.json())
-        .put("spot", spot).put("project", project).put("note", note).put("person", person)
+        .put("spot", spot).put("work", work).put("present", present).put("centre", centre).put("code", code).put("note", note).put("person", person)
         .put("temp", temp).put("aqi", aqi).put("ts", timeSource.name).put("mock", mock)
         .put("imported", imported).put("edited", edited).put("tune", tune.json()).put("style", style.json())
         .put("folder", folder).put("w", w).put("h", h)
+        .put("hide", org.json.JSONArray().also { a -> hide.forEach { a.put(org.json.JSONArray().put(it.x.toDouble()).put(it.y.toDouble()).put(it.r.toDouble())) } })
 
     companion object {
         private fun JSONObject.dbl(k: String): Double? = if (!has(k) || isNull(k)) null else optDouble(k).takeIf { !it.isNaN() }
         fun of(id: Long, j: JSONObject) = Record(
             id, j.optString("uri"), j.optString("name"), j.optString("clean"), j.optLong("taken"),
             j.dbl("lat"), j.dbl("lon"), j.dbl("acc")?.toFloat(), j.dbl("alt"), j.dbl("bearing")?.toFloat(),
-            Place.of(j.optJSONObject("place")), j.optString("spot"), j.optString("project"), j.optString("note"),
+            Place.of(j.optJSONObject("place")), j.optString("work"), j.optString("present"), j.optString("centre"), j.optString("code"), j.optString("spot"), j.optString("note"),
             j.optString("person"), j.optString("temp"), j.optString("aqi"), enumOf(j.optString("ts"), TimeSource.PHONE),
             j.optBoolean("mock"), j.optBoolean("imported"), j.optBoolean("edited"),
             Tune.of(j.optJSONObject("tune")), StampStyle.of(j.optJSONObject("style")),
+            j.optJSONArray("hide")?.let { a -> (0 until a.length()).map { i -> a.getJSONArray(i).let { Hide(it.getDouble(0).toFloat(), it.getDouble(1).toFloat(), it.getDouble(2).toFloat()) } } } ?: emptyList(),
             j.optString("folder"), j.optInt("w"), j.optInt("h"))
     }
 }
 
 object Folders {
-    const val ROOT = "Nishan"
+    const val ROOT = "Phulwari"
 
     /** Safe for every Android file system; keeps Devanagari and other scripts. */
     fun clean(s: String) = s.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").replace(Regex("\\s+"), " ")
@@ -149,7 +157,7 @@ object Folders {
         val parts = when (by) {
             FolderBy.PLACE -> place
             FolderBy.PLACE_DATE -> place + day
-            FolderBy.PROJECT -> listOf(r.project.ifBlank { "No project" })
+            FolderBy.PLACE_WORK -> place + (if (r.work.isBlank()) "" else Activities.name(r.work, r.style.lang == Lang.HI))
         }
         return (listOf(ROOT) + parts).map(::clean).filter { it.isNotEmpty() }.joinToString("/")
     }

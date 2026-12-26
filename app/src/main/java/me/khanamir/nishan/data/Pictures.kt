@@ -96,6 +96,7 @@ class Pictures(private val ctx: Context, private val stamp: StampRenderer) {
         val out = Bitmap.createBitmap(clean.width, clean.height, Bitmap.Config.ARGB_8888)
         val c = Canvas(out)
         c.drawBitmap(clean, 0f, 0f, Filters.paint(r.tune))
+        Filters.hide(c, clean, r.hide, out.width.toFloat(), out.height.toFloat(), Filters.paint(r.tune))
         stamp.draw(c, out.width.toFloat(), out.height.toFloat(), r, r.style, a)
         return out
     }
@@ -107,7 +108,7 @@ class Pictures(private val ctx: Context, private val stamp: StampRenderer) {
         val bytes = try { jpeg(out) } finally { out.recycle() }
         val stampTime = SimpleDateFormat("yyyyMMdd_HHmmss_SSS", Locale.US).format(Date(r0.taken))
         val tag = Folders.clean(r0.spot.ifBlank { r0.place.area }).replace(' ', '-').take(28)
-        val name = listOf("NSH", stampTime, tag).filter { it.isNotBlank() }.joinToString("_") + appendSuffix + ".jpg"
+        val name = listOf("PHL", stampTime, tag).filter { it.isNotBlank() }.joinToString("_") + appendSuffix + ".jpg"
         val folder = Folders.forPhoto(r0, by, day)
         var r = r0.copy(name = name, folder = folder, w = clean.width, h = clean.height)
         val sealed = seal(tagged(bytes, r), r)
@@ -134,7 +135,7 @@ class Pictures(private val ctx: Context, private val stamp: StampRenderer) {
                 setAttribute(ExifInterface.TAG_DATETIME, d); setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL, d)
                 setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, off); setAttribute(ExifInterface.TAG_OFFSET_TIME, off)
                 if (!r.imported) { setAttribute(ExifInterface.TAG_MAKE, Build.MANUFACTURER); setAttribute(ExifInterface.TAG_MODEL, Build.MODEL) }
-                setAttribute(ExifInterface.TAG_SOFTWARE, "Nishan ${BuildConfig.VERSION_NAME}")
+                setAttribute(ExifInterface.TAG_SOFTWARE, "Phulwari ${BuildConfig.VERSION_NAME}")
                 setAttribute(ExifInterface.TAG_ORIENTATION, "1")
                 if (r.hasFix) {
                     setLatLong(r.lat!!, r.lon!!)
@@ -157,7 +158,7 @@ class Pictures(private val ctx: Context, private val stamp: StampRenderer) {
         val facts = JSONObject().put("taken", r.taken).put("time", r.timeSource.name).put("mock", r.mock)
             .put("lat", r.lat ?: JSONObject.NULL).put("lon", r.lon ?: JSONObject.NULL).put("acc", r.acc?.toDouble() ?: JSONObject.NULL)
             .put("place", listOf(r.spot, r.place.title).filter { it.isNotBlank() }.joinToString(", "))
-            .put("filter", r.tune.filter).put("edited", r.edited).put("phone", "${Build.MANUFACTURER} ${Build.MODEL}")
+            .put("work", r.work).put("filter", r.tune.filter).put("edited", r.edited).put("phone", "${Build.MANUFACTURER} ${Build.MODEL}")
         return runCatching { Seal.add(jpeg, facts, PhoneKey.public(), PhoneKey::sign) }.getOrDefault(jpeg)
     }
 

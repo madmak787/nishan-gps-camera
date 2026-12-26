@@ -35,6 +35,9 @@ import me.khanamir.nishan.core.Spot
 import me.khanamir.nishan.core.StampStyle
 import me.khanamir.nishan.core.TimeSource
 import me.khanamir.nishan.core.Tune
+import me.khanamir.nishan.core.Words
+import me.khanamir.nishan.core.photosWord
+import me.khanamir.nishan.core.tr
 import me.khanamir.nishan.data.ExportKind
 import me.khanamir.nishan.data.Exporter
 import me.khanamir.nishan.data.Locator
@@ -78,7 +81,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     val locator = Locator(app)
     private val exporter = Exporter(app, pics)
 
-    var settings by mutableStateOf(prefs.load()); private set
+    var settings by mutableStateOf(prefs.load().also { Words.hi = it.hindi }); private set
     val photos = mutableStateListOf<Record>()
     val spots = mutableStateListOf<Spot>()
     val stack = mutableStateListOf<Screen>(Screen.Camera)
@@ -111,7 +114,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
 
     fun open(s: Screen) { if (stack.last() != s) stack.add(s) }
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex) }
-    fun set(f: (Settings) -> Settings) { val n = f(settings); if (n != settings) { settings = n; prefs.save(n) } }
+    fun set(f: (Settings) -> Settings) { val n = f(settings); if (n != settings) { settings = n; Words.hi = n.hindi; prefs.save(n) } }
     fun style(f: (StampStyle) -> StampStyle) = set { it.copy(style = f(it.style)) }
 
     // ---------- live position, address, map, weather ----------
@@ -162,7 +165,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         val placeOk = f != null && placeAt?.let { near(f, it.lat, it.lon, 250.0) } == true
         val w = weather?.takeIf { f != null && near(f, it.lat, it.lon, 8000.0) && System.currentTimeMillis() - it.at < 3_600_000 }
         return Record(taken = t, lat = f?.lat, lon = f?.lon, acc = f?.acc, alt = f?.alt, bearing = locator.bearing,
-            place = if (placeOk) place ?: Place() else Place(), spot = spotAt(f)?.name ?: "", project = st.project, note = st.note, person = st.person,
+            place = if (placeOk) place ?: Place() else Place(), spot = spotAt(f)?.name ?: "", work = st.work, present = st.present, centre = st.centre, code = st.code, note = st.note, person = st.person,
             temp = w?.temp ?: "", aqi = w?.aqi ?: "", timeSource = src, mock = f?.mock == true, tune = st.tune, style = st.style)
     }
 
@@ -175,7 +178,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
 
     fun shoot(jpeg: ByteArray, rotation: Int, r0: Record, front: Boolean) {
-        val ratio = settings.ratio.v; val by = settings.folderBy; val keep = settings.keepClean
+        val ratio = settings.ratio.v; val by = settings.folderBy; val keep = settings.keepClean; val size = settings.photoSize
         val liveMap = map.takeIf { r0.hasFix && mapKey?.let { k -> k.s == r0.style.mapStyle && k.z == r0.style.zoom && Geo.distance(k.lat, k.lon, r0.lat!!, r0.lon!!) < 40 } == true }
         working++
         viewModelScope.launch {
@@ -185,12 +188,12 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     if (r.hasFix && !r.place.known) locator.place(r.lat!!, r.lon!!, r.style.lang)?.let { r = r.copy(place = it) }
                     val a = if (liveMap != null) Assets(liveMap, if (r.style.logo) logo else null) else assets(r)
                     val saved = withContext(Dispatchers.Default) {
-                        val clean = pics.decode(jpeg, rotation)?.let { pics.crop(it, ratio) } ?: error("The camera sent an unreadable photo")
+                        val clean = pics.decode(jpeg, rotation, size)?.let { pics.crop(it, ratio) } ?: error("The camera sent an unreadable photo")
                         val x = pics.save(clean, r, a, by, keep); clean.recycle(); store.save(x)
                     }
                     photos.add(0, saved)
                 }
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "Photo not saved: ${e.message ?: "unknown problem"}" }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "${tr(tr("Photo not saved"))}: ${e.message ?: "unknown problem"}" }
             finally { working-- }
         }
     }
@@ -205,20 +208,20 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun edit(id: Long, style: StampStyle, tune: Tune, note: String, project: String, done: () -> Unit) {
+    fun edit(id: Long, style: StampStyle, tune: Tune, note: String, work: String, present: String, hide: List<me.khanamir.nishan.core.Hide>, done: () -> Unit) {
         val r = photos.firstOrNull { it.id == id } ?: return
         working++
         viewModelScope.launch {
             try {
                 saveLock.withLock {
-                    var n = r.copy(style = style, tune = tune, note = note, project = project, edited = true)
+                    var n = r.copy(style = style, tune = tune, note = note, work = work, present = present, hide = hide, edited = true)
                     if (n.hasFix && style.lang != r.style.lang) locator.place(n.lat!!, n.lon!!, style.lang)?.let { n = n.copy(place = it) }
                     val x = redo(r, n)
                     val i = photos.indexOfFirst { it.id == id }; if (i >= 0) photos[i] = x
                     version++
                 }
                 done()
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "Not changed: ${e.message}" }
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "${tr(tr("Not changed"))}: ${e.message}" }
             finally { working-- }
         }
     }
@@ -231,16 +234,17 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             var ok = 0
             try {
                 list.forEachIndexed { i, r ->
-                    progress = "Adding addresses, ${i + 1} of ${list.size}"
-                    val p = locator.place(r.lat!!, r.lon!!, r.style.lang) ?: return@forEachIndexed
+                    progress = if (Words.hi) "पता जुड़ रहा है: ${i + 1} / ${list.size}" else "Adding addresses, ${i + 1} of ${list.size}"
+                    val p = locator.place(r.lat!!, r.lon!!, r.style.lang, 3) ?: return@forEachIndexed
                     saveLock.withLock {
                         val x = redo(r, r.copy(place = p))
                         val k = photos.indexOfFirst { it.id == r.id }; if (k >= 0) photos[k] = x
                         version++; ok++
                     }
                 }
-                message = if (ok == 0) "No address found. Check your internet connection." else "Address added to $ok ${if (ok == 1) "photo" else "photos"}"
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "Stopped: ${e.message}" }
+                android.util.Log.i("Phulwari", "addresses added: $ok of ${list.size}")
+                message = if (ok == 0) tr("No address found. Check your internet connection.") else if (Words.hi) "$ok फोटो में पता जुड़ा" else "Address added to ${photosWord(ok)}"
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "${tr(tr("Not changed"))}: ${e.message}" }
             finally { progress = null }
         }
     }
@@ -269,7 +273,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             var ok = 0; var noGps = 0
             uris.forEachIndexed { i, u ->
-                progress = "Importing ${i + 1} of ${uris.size}"
+                progress = "${i + 1} / ${uris.size}"
                 try {
                     val b = withContext(Dispatchers.IO) { pics.read(u) } ?: return@forEachIndexed
                     val e = withContext(Dispatchers.IO) { ExifInterface(ByteArrayInputStream(b)) }
@@ -278,14 +282,14 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                         ?.let { runCatching { SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(it)?.time }.getOrNull() }
                     if (ll == null) noGps++
                     var r = Record(taken = d ?: System.currentTimeMillis(), lat = ll?.get(0), lon = ll?.get(1),
-                        project = settings.project, person = settings.person, note = settings.note, timeSource = TimeSource.PHOTO, imported = true,
+                        work = settings.work, centre = settings.centre, code = settings.code, person = settings.person, note = settings.note, timeSource = TimeSource.PHOTO, imported = true,
                         tune = settings.tune, style = if (d == null) settings.style.copy(date = false) else settings.style)
                     if (r.hasFix) r = r.copy(place = locator.place(r.lat!!, r.lon!!, r.style.lang) ?: Place(),
                         spot = spotAt(Fix(r.lat!!, r.lon!!, 0f, null, 0))?.name ?: "")
                     val a = assets(r)
                     saveLock.withLock {
                         val x = withContext(Dispatchers.Default) {
-                            val c = pics.decode(b) ?: error("unreadable")
+                            val c = pics.decode(b, maxSide = settings.photoSize) ?: error("unreadable")
                             pics.save(c, r, a, settings.folderBy, true).also { c.recycle() }.let(store::save)
                         }
                         val at = photos.indexOfFirst { it.taken <= x.taken }; if (at < 0) photos.add(x) else photos.add(at, x)
@@ -294,7 +298,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                 } catch (e: CancellationException) { throw e } catch (_: Throwable) { }
             }
             progress = null
-            message = "$ok of ${uris.size} imported" + if (noGps > 0) ". $noGps had no location inside, so the stamp says so." else ""
+            message = if (Words.hi) "${uris.size} में से $ok फोटो जुड़ी" + (if (noGps > 0) "। $noGps में लोकेशन नहीं थी।" else "") else "$ok of ${uris.size} imported" + if (noGps > 0) ". $noGps had no location inside, so the stamp says so." else ""
         }
     }
 
@@ -317,7 +321,7 @@ class AppVm(app: Application) : AndroidViewModel(app) {
                     File(ctx.filesDir, "logo.png").outputStream().use { src.compress(Bitmap.CompressFormat.PNG, 100, it) }; src
                 }.getOrNull()
             }
-            if (b == null) message = "That picture could not be used" else { logo = b; set { it.copy(logo = "logo.png") }; style { it.copy(logo = true) } }
+            if (b == null) message = tr("That picture could not be used") else { logo = b; set { it.copy(logo = "logo.png") }; style { it.copy(logo = true) } }
         }
     }
     fun clearLogo() { logo = null; set { it.copy(logo = "") }; File(ctx.filesDir, "logo.png").delete() }
@@ -325,18 +329,37 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun export(kind: ExportKind, ids: Set<Long>, title: String, ready: (Intent) -> Unit) {
         val list = photos.filter { it.id in ids }.sortedBy { it.taken }
         if (list.isEmpty() || progress != null) return
-        if (kind == ExportKind.PDF && list.size > 100) { message = "A PDF report can hold 100 photos. Select fewer."; return }
-        if (kind == ExportKind.KMZ && list.none { it.hasFix }) { message = "None of these photos has a location"; return }
-        progress = "Making ${kind.label}"
+        if (kind == ExportKind.PDF && list.size > 100) { message = tr("A PDF report can hold 100 photos. Select fewer."); return }
+        if (kind == ExportKind.KMZ && list.none { it.hasFix }) { message = tr("None of these photos has a location"); return }
+        progress = "${tr(kind.label)}…"
         viewModelScope.launch {
             try {
-                val uri = withContext(Dispatchers.IO) { exporter.run(kind, list, title) { n -> viewModelScope.launch { if (progress != null) progress = "${kind.label}: $n of ${list.size}" } } }
-                message = "Saved in Download/Nishan"
-                ready(Intent(Intent.ACTION_SEND).setType(kind.mime).putExtra(Intent.EXTRA_STREAM, uri).also { it.clipData = ClipData.newRawUri(null, uri) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "Export failed: ${e.message}" }
+                val uri = withContext(Dispatchers.IO) { exporter.run(kind, list, title) { n -> viewModelScope.launch { if (progress != null) progress = "${tr(kind.label)}: $n / ${list.size}" } } }
+                message = tr("Saved in Download/Phulwari")
+                ready(send(uri, kind.mime))
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "${tr(tr("Export failed"))}: ${e.message}" }
             finally { progress = null }
         }
     }
+
+    /** Months that have photos, newest first, as "2026-12". */
+    val months get() = photos.map { monthKey(it.taken) }.distinct().sortedDescending()
+
+    fun monthReport(month: String, ready: (Intent) -> Unit) {
+        val list = photos.filter { monthKey(it.taken) == month }.sortedBy { it.taken }
+        if (list.isEmpty() || progress != null) return
+        progress = "${tr(tr("Month report"))}…"
+        val st = settings
+        viewModelScope.launch {
+            try {
+                val uri = withContext(Dispatchers.IO) { exporter.month(list, st.centre, st.code, st.person) }
+                message = tr(tr("Saved in Download/Phulwari"))
+                ready(send(uri, "application/pdf"))
+            } catch (e: CancellationException) { throw e } catch (e: Throwable) { message = "${tr(tr("Export failed"))}: ${e.message}" }
+            finally { progress = null }
+        }
+    }
+    private fun send(uri: Uri, mime: String) = Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, uri).also { it.clipData = ClipData.newRawUri(null, uri) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
     fun share(ids: Set<Long>): Intent {
         val u = ArrayList(photos.filter { it.id in ids }.map { Uri.parse(it.uri) })
@@ -350,3 +373,4 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     }
 }
 
+fun monthKey(t: Long): String = SimpleDateFormat("yyyy-MM", Locale.US).format(java.util.Date(t))

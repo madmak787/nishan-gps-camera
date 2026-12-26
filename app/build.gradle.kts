@@ -12,7 +12,7 @@ android {
     namespace = "me.khanamir.nishan"
     compileSdk = 35
     defaultConfig {
-        applicationId = "me.khanamir.nishan"
+        applicationId = "me.khanamir.phulwari"
         minSdk = 29
         targetSdk = 35
         versionCode = vMaj * 10000 + vMin * 100 + vPatch

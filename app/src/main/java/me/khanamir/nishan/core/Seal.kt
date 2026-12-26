@@ -15,8 +15,8 @@ import java.util.Base64
  * when another app opens a photo, which would look like tampering. The position is signed in the note instead.
  */
 object Seal {
-    private val HEAD = "\nNISHAN-SEAL-1\n".toByteArray(Charsets.US_ASCII)
-    private val TAIL = "NISHAN-END".toByteArray(Charsets.US_ASCII)
+    private val HEAD = "\nPHULWARI-SEAL-1\n".toByteArray(Charsets.US_ASCII)
+    private val TAIL = "PHULWARI-END".toByteArray(Charsets.US_ASCII)
 
     data class Result(
         val state: State, val info: JSONObject? = null, val thisPhone: Boolean = false,

@@ -27,15 +27,18 @@ class CoreTest {
     }
     @Test fun folders() {
         val r = Record(lat = 26.0, lon = 80.0, place = Place(area = "Hazrat: ganj/", state = "Uttar Pradesh"), spot = "मेडिकल स्टोर")
-        assertEquals("Nishan/Uttar Pradesh/Hazrat ganj/मेडिकल स्टोर", Folders.forPhoto(r, FolderBy.PLACE, "2026-12-26"))
-        assertEquals("Nishan/Uttar Pradesh/Hazrat ganj/मेडिकल स्टोर/2026-12-26", Folders.forPhoto(r, FolderBy.PLACE_DATE, "2026-12-26"))
-        assertEquals("Nishan/Address pending", Folders.forPhoto(Record(lat = 1.0, lon = 1.0), FolderBy.PLACE, ""))
-        assertEquals("Nishan/No location", Folders.forPhoto(Record(), FolderBy.PLACE, ""))
-        assertEquals("Nishan/x", Folders.forPhoto(Record(lat = 1.0, lon = 1.0, place = Place(area = "../x")), FolderBy.PLACE, ""))
+        assertEquals("Phulwari/Uttar Pradesh/Hazrat ganj/मेडिकल स्टोर", Folders.forPhoto(r, FolderBy.PLACE, "2026-12-26"))
+        assertEquals("Phulwari/Uttar Pradesh/Hazrat ganj/मेडिकल स्टोर/2026-12-26", Folders.forPhoto(r, FolderBy.PLACE_DATE, "2026-12-26"))
+        assertEquals("Phulwari/Uttar Pradesh/Hazrat ganj/मेडिकल स्टोर/गर्म पका भोजन", Folders.forPhoto(r.copy(work = "hcm"), FolderBy.PLACE_WORK, ""))
+        assertEquals("Phulwari/Uttar Pradesh/Hazrat ganj/मेडिकल स्टोर/बैठक प्रशिक्षण", Folders.forPhoto(r.copy(work = "meeting"), FolderBy.PLACE_WORK, ""))
+        assertEquals("Phulwari/Address pending", Folders.forPhoto(Record(lat = 1.0, lon = 1.0), FolderBy.PLACE, ""))
+        assertEquals("Phulwari/No location", Folders.forPhoto(Record(), FolderBy.PLACE, ""))
+        assertEquals("Phulwari/x", Folders.forPhoto(Record(lat = 1.0, lon = 1.0, place = Place(area = "../x")), FolderBy.PLACE, ""))
     }
     @Test fun recordRoundTrip() {
-        val r = Record(7, "u", "n", "c", 5, 1.25, 2.5, 3.5f, null, 90f, Place("a", "b", "c", "d", "e", "IN", "1"), "s", "p", "n", "me", "20°C", "88",
-            TimeSource.SATELLITE, true, false, true, Tune("mono", .1f, .2f, .3f, .4f), StampStyle(Template.TICKET, lang = Lang.HI, qr = true, scale = 1.2f), "f", 3, 4)
+        val r = Record(id = 7, uri = "u", name = "n", clean = "c", taken = 5, lat = 1.25, lon = 2.5, acc = 3.5f, alt = null, bearing = 90f, place = Place("a", "b", "c", "d", "e", "IN", "1"),
+            work = "hcm", present = "18", centre = "क", code = "12", spot = "s", note = "n", person = "me", temp = "20°C", aqi = "88", timeSource = TimeSource.SATELLITE, mock = true, edited = true,
+            tune = Tune("mono", .1f, .2f, .3f, .4f), style = StampStyle(Template.TICKET, lang = Lang.HI, qr = true, scale = 1.2f), hide = listOf(Hide(.5f, .25f, .125f)), folder = "f", w = 3, h = 4)
         val b = Record.of(7, JSONObject(r.json().toString())); assertEquals(r, b)
     }
     @Test fun seal() {
@@ -53,5 +56,11 @@ class CoreTest {
         val s = String(f, Charsets.ISO_8859_1); val at = s.indexOf("\"p\":\"") + 9
         assertEquals("forged facts are caught", Seal.State.CHANGED, Seal.check(f.clone().also { it[at] = if (it[at] == 'A'.code.toByte()) 'B'.code.toByte() else 'A'.code.toByte() }, k.public).state)
         assertEquals(Seal.State.NONE, Seal.check(ByteArray(0), null).state)
+    }
+    @Test fun everyWordHasHindi() {
+        val words = Template.entries.map { it.label } + MapStyle.entries.map { it.label } + CoordFmt.entries.map { it.label } + TimeSource.entries.map { it.label } + FolderBy.entries.map { it.label } +
+            me.khanamir.nishan.data.ExportKind.entries.flatMap { listOf(it.label, it.about) }
+        assertEquals(emptyList<String>(), words.filter { it !in Words.dict })
+        assertEquals(Activities.all.size, Activities.all.map { it.id }.distinct().size)
     }
 }

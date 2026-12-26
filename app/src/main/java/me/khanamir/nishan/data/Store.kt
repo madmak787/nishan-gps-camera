@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.content.edit
+import me.khanamir.nishan.core.Activities
 import me.khanamir.nishan.core.FolderBy
 import me.khanamir.nishan.core.Ratio
 import me.khanamir.nishan.core.Record
@@ -44,20 +45,27 @@ class Store(ctx: Context) : SQLiteOpenHelper(ctx, "nishan.db", null, 1) {
 data class Settings(
     val style: StampStyle = StampStyle(),
     val filter: String = "none",
-    val project: String = "", val note: String = "", val person: String = "",
+    val work: String = "", val present: String = "", val centre: String = "", val code: String = "",
+    val daily: List<String> = Activities.daily, val hindi: Boolean = true, val setup: Boolean = false,
+    /** Longest side of the saved photo. */
+    val photoSize: Int = 2048,
+    val note: String = "", val person: String = "",
     val ratio: Ratio = Ratio.R34, val grid: Boolean = false, val level: Boolean = false,
     val timer: Int = 0, val flash: Int = 0,
-    val keepClean: Boolean = true, val folderBy: FolderBy = FolderBy.PLACE,
+    val keepClean: Boolean = true, val folderBy: FolderBy = FolderBy.PLACE_WORK,
     val logo: String = "", val seen: Boolean = false,
 ) {
-    fun json(): JSONObject = JSONObject().put("style", style.json()).put("filter", filter).put("project", project)
+    fun json(): JSONObject = JSONObject().put("style", style.json()).put("filter", filter).put("work", work).put("present", present).put("centre", centre).put("code", code)
+        .put("daily", daily.joinToString(",")).put("hindi", hindi).put("setup", setup).put("photoSize", photoSize)
         .put("note", note).put("person", person).put("ratio", ratio.name).put("grid", grid).put("level", level)
         .put("timer", timer).put("flash", flash).put("keepClean", keepClean).put("folderBy", folderBy.name)
         .put("logo", logo).put("seen", seen)
     val tune get() = Tune(filter)
     companion object {
         fun of(j: JSONObject): Settings { val d = Settings(); return Settings(
-            StampStyle.of(j.optJSONObject("style")), j.optString("filter", "none"), j.optString("project"), j.optString("note"),
+            StampStyle.of(j.optJSONObject("style")), j.optString("filter", "none"), j.optString("work"), j.optString("present"), j.optString("centre"), j.optString("code"),
+            if (j.has("daily")) j.getString("daily").split(",").filter { it.isNotBlank() } else d.daily, j.optBoolean("hindi", true), j.optBoolean("setup"),
+            j.optInt("photoSize", d.photoSize).coerceIn(1280, 4096), j.optString("note"),
             j.optString("person"), enumOf(j.optString("ratio"), d.ratio), j.optBoolean("grid"), j.optBoolean("level"),
             j.optInt("timer"), j.optInt("flash"), j.optBoolean("keepClean", true), enumOf(j.optString("folderBy"), d.folderBy),
             j.optString("logo"), j.optBoolean("seen")) }

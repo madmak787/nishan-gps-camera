@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the emulator step: tests on the debug build, then a smoke run of the release build.
 set -uo pipefail
-P=me.khanamir.nishan; O=out; mkdir -p $O; FAIL=0
+P=me.khanamir.phulwari; O=out; mkdir -p $O; FAIL=0
 adb wait-for-device; adb shell settings put secure location_mode 3; adb shell cmd location set-location-enabled true
 adb shell settings put global window_animation_scale 0; adb shell settings put system screen_off_timeout 1800000
 (while true; do adb emu geo fix 80.915833 26.860556 123 >/dev/null 2>&1; sleep 2; done) & GEO=$!
@@ -28,21 +28,21 @@ PY
 }
 shot() { adb exec-out screencap -p > $O/rel_$1.png; }
 adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; shot 0_welcome
-tap "Allow and start"; sleep 3; shot 0_ask; for i in 1 2 3; do tap "While using the app"; sleep 2; done; tap "Allow"; sleep 12; shot 1_start
-tap "Take photo"; sleep 10; shot 2_taken
-tap "Stamp"; sleep 3; shot 3_stamp_tray; tap "Stamp"; sleep 1
-tap "Filter"; sleep 2; shot 4_filter_tray; tap "Vivid"; sleep 2; shot 5_vivid; tap "Original"; tap "Filter"; sleep 1
-tap "Details"; sleep 2; shot 6_details; tap "Name this place"; sleep 2; shot 7_name; tap "Cancel"; sleep 1; tap "Details"; sleep 1
-tap "Photos"; tap "Open photos"; sleep 1; adb shell input tap 130 2150; sleep 3; shot 8_library
-tap "Map"; sleep 8; shot 9_map
-adb shell cmd uimode night yes; sleep 3; tap "Dates"; sleep 2; shot 10_dark
+tap "अनुमति दें और शुरू करें"; sleep 3; shot 0_ask; for i in 1 2 3; do tap "While using the app"; sleep 2; done; tap "Allow"; sleep 3; shot 0_setup
+tap "बाद में भरेंगे"; sleep 12; shot 1_start
+tap "काम"; sleep 2; shot 2_work; tap "गर्म पका भोजन"; sleep 2; tap "फोटो लें"; sleep 10; shot 3_taken
+tap "स्टैम्प"; sleep 3; shot 4_stamp_tray; tap "स्टैम्प"; sleep 1
+tap "फ़िल्टर"; sleep 2; tap "चटक"; sleep 2; shot 5_vivid; tap "Original"; tap "असली"; tap "फ़िल्टर"; sleep 1
+tap "विवरण"; sleep 2; shot 6_details; tap "जगह को नाम दें"; sleep 2; shot 7_name; tap "रद्द करें"; sleep 1; tap "विवरण"; sleep 1
+adb shell input tap 130 2150; sleep 3; shot 8_today; tap "जगह"; sleep 3; shot 8_places
+tap "नक्शा"; sleep 8; shot 9_map; adb shell cmd uimode night yes; sleep 3; tap "आज"; sleep 2; shot 10_dark
 # held sideways, and offline
-adb shell input keyevent BACK; sleep 2; adb emu sensor set acceleration 9.8:0:0; sleep 4; shot 11_sideways; tap "Take photo"; sleep 8
+adb shell input keyevent BACK; sleep 2; adb emu sensor set acceleration 9.8:0:0; sleep 4; shot 11_sideways; tap "फोटो लें"; sleep 8
 adb emu sensor set acceleration 0:9.8:0; adb shell svc wifi disable; adb shell svc data disable; sleep 4
-kill $GEO; adb emu geo fix 78.042155 27.175015; for i in 1 2 3 4 5; do sleep 2; adb emu geo fix 78.042155 27.175015 >/dev/null; done; shot 12_offline; tap "Take photo"; sleep 16
+kill $GEO; adb emu geo fix 78.042155 27.175015; for i in 1 2 3 4 5; do sleep 2; adb emu geo fix 78.042155 27.175015 >/dev/null; done; shot 12_offline; tap "फोटो लें"; sleep 16
 adb shell svc wifi enable; adb shell svc data enable
-adb pull /sdcard/Pictures/Nishan $O/rel_photos >/dev/null
+adb pull /sdcard/Pictures/Phulwari $O/rel_photos >/dev/null
 adb logcat -d AndroidRuntime:E '*:S' > $O/release_log.txt
 grep -q "FATAL EXCEPTION" $O/release_log.txt && { echo "Release build crashed"; cat $O/release_log.txt; FAIL=1; }
-adb shell "find /sdcard/Pictures/Nishan -type f" | tee $O/release_files.txt; [ -s $O/release_files.txt ] || FAIL=1
+adb shell "find /sdcard/Pictures/Phulwari -type f" | tee $O/release_files.txt; [ -s $O/release_files.txt ] || FAIL=1
 exit $FAIL
