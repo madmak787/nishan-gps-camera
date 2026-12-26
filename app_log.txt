@@ -1,0 +1,17 @@
+12-26 17:08:40.068  1614  2457 I MediaProvider: Open with lower FS for /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/.pending-1798909719-PHL_20261226_170839_196_लखनऊ.jpg. Uid: 10194
+12-26 17:08:40.161  1614  2457 D MediaProvider: Moving /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/.pending-1798909719-PHL_20261226_170839_196_लखनऊ.jpg to /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/PHL_20261226_170839_196_लखनऊ.jpg
+12-26 17:10:50.878  1614  3046 I MediaProvider: Open with lower FS for /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/.pending-1798909850-PHL_20261226_171050_337_लखनऊ.jpg. Uid: 10194
+12-26 17:10:50.908  1614  3046 D MediaProvider: Moving /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/.pending-1798909850-PHL_20261226_171050_337_लखनऊ.jpg to /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/PHL_20261226_171050_337_लखनऊ.jpg
+12-26 17:11:39.421  1614  3046 I MediaProvider: Open with lower FS for /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/.pending-1798909899-PHL_20261226_171138_743_लखनऊ.jpg. Uid: 10194
+12-26 17:11:39.447  1614  3046 D MediaProvider: Moving /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/.pending-1798909899-PHL_20261226_171138_743_लखनऊ.jpg to /storage/emulated/0/Pictures/Phulwari/उत्तर प्रदेश/लखनऊ/गर्म पका भोजन/PHL_20261226_171138_743_लखनऊ.jpg
+12-26 17:11:51.878  5990  6003 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:11:55.811  5990  6004 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:12:00.796  5990  7069 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:12:06.094  5990  7069 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:12:09.386  5990  6013 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:12:09.803  1614  3046 I MediaProvider: Open with lower FS for /storage/emulated/0/Pictures/Phulwari/Address pending/गर्म पका भोजन/.pending-1798909929-PHL_20261226_171209_169.jpg. Uid: 10194
+12-26 17:12:09.809  1614  3046 D MediaProvider: Moving /storage/emulated/0/Pictures/Phulwari/Address pending/गर्म पका भोजन/.pending-1798909929-PHL_20261226_171209_169.jpg to /storage/emulated/0/Pictures/Phulwari/Address pending/गर्म पका भोजन/PHL_20261226_171209_169.jpg
+12-26 17:12:11.063  5990  6013 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:12:16.292  5990  6602 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:12:21.719  5990  6013 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com
+12-26 17:12:25.617  5990  6602 W Phulwari: address: enms: UNAVAILABLE: Unable to resolve host geomobileservices-pa.googleapis.com

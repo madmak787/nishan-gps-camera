@@ -1,0 +1,18 @@
+V2 Signer: certificate DN: CN=Nishan, O=madmak787, C=IN
+V2 Signer: certificate SHA-256 digest: 5246d7a9f8ecc098714c4ee8754d526d5250d69b54ca3e851e27ed2db3e620f0
+V2 Signer: certificate SHA-1 digest: 184671f601dcc05cc5d8cb820ff2380a7dcd93d0
+V2 Signer: certificate MD5 digest: e78152e9dbdcc3cc0846c229c5f46f26
+package: name='me.khanamir.phulwari' versionCode='10001' versionName='1.0.1' platformBuildVersionName='15' platformBuildVersionCode='35' compileSdkVersion='35' compileSdkVersionCodename='15'
+targetSdkVersion:'35'
+uses-permission: name='android.permission.CAMERA'
+uses-permission: name='android.permission.ACCESS_FINE_LOCATION'
+uses-permission: name='android.permission.ACCESS_COARSE_LOCATION'
+uses-permission: name='android.permission.ACCESS_MEDIA_LOCATION'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.VIBRATE'
+uses-permission: name='me.khanamir.phulwari.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+  uses-implied-feature: name='android.hardware.camera' reason='requested android.permission.CAMERA permission'
+  uses-implied-feature: name='android.hardware.location' reason='requested android.permission.ACCESS_COARSE_LOCATION permission, and requested android.permission.ACCESS_FINE_LOCATION permission'
+16 KB page alignment ok
+cf5885ea10daf4a777a72f80084d03b5c72a501056f0f8eb535461293e4da378  app/build/outputs/apk/release/app-release.apk
+-rw-r--r-- 1 runner runner 4923995 Dec 26 17:02 app/build/outputs/apk/release/app-release.apk
