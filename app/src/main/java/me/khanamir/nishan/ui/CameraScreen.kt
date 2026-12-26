@@ -297,7 +297,7 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
                 if (count > 0) Text("$count", Modifier.align(Alignment.Center), color = Color.White, fontFamily = Rajdhani, fontWeight = FontWeight.Bold, fontSize = 120.sp)
                 problem?.let { Text(it, Modifier.align(Alignment.Center).padding(28.dp), color = Cam.text, style = MaterialTheme.typography.bodyLarge) }
                 val z = camera?.cameraInfo?.zoomState?.value
-                if (z != null) Column(Modifier.align(if (st.style.top) Alignment.BottomEnd else Alignment.TopEnd).padding(8.dp), Arrangement.spacedBy(6.dp)) {
+                if (z != null) Column(Modifier.align(when { turn == 270 -> Alignment.BottomEnd; turn == 90 -> Alignment.BottomStart; st.style.top != (turn == 180) -> Alignment.BottomEnd; else -> Alignment.TopEnd }).padding(8.dp), Arrangement.spacedBy(6.dp)) {
                     val steps = listOf(z.minZoomRatio, 1f, 2f).filter { it >= z.minZoomRatio && it <= z.maxZoomRatio }.distinct()
                     if (steps.size > 1) for (v in steps) {
                         val on = abs(zoom - v) < .05f
@@ -306,7 +306,7 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
                         }
                     }
                 }
-                GpsChip(vm, rec, Modifier.align(if (st.style.top) Alignment.BottomStart else Alignment.TopStart).padding(10.dp))
+                GpsChip(vm, rec, Modifier.align(when { turn == 270 -> Alignment.TopEnd; turn == 90 -> Alignment.TopStart; st.style.top != (turn == 180) -> Alignment.BottomStart; else -> Alignment.TopStart }).padding(10.dp))
             }
         }
 
