@@ -76,7 +76,7 @@ class AppTest {
 
     @Test fun b_saveSealExport() = runBlocking {
         val pics = Pictures(ctx, StampRenderer(ctx)); val r = base.copy(spot = "Rumi Darwaza")
-        val s = pics.save(scene(1500, 2000, 2), r, Assets(), FolderBy.PLACE, true)
+        val s = pics.save(scene(1500, 2000, 2), r, Assets(), FolderBy.PLACE_WORK, true)
         val bytes = pics.read(Uri.parse(s.uri))!!
         assertEquals("Phulwari/Uttar Pradesh/Lucknow/Rumi Darwaza/गर्म पका भोजन", s.folder)
         val e = ExifInterface(ByteArrayInputStream(bytes)); val ll = e.latLong!!
@@ -111,7 +111,7 @@ class AppTest {
             base.copy(taken = base.taken - 200_000_000, lat = 27.1751, lon = 78.0421, place = Place("Taj Mahal, Dharmapuri, Agra, Uttar Pradesh 282001, India", "Agra", "Agra", "Uttar Pradesh", "India", "IN", "282001"), style = StampStyle(Template.POSTMARK), work = "visit") to 1,
             base.copy(taken = base.taken - 300_000_000, lat = 18.9220, lon = 72.8347, place = Place("Gateway of India, Apollo Bandar, Colaba, Mumbai, Maharashtra 400001, India", "Mumbai", "Mumbai", "Maharashtra", "India", "IN", "400001"), style = StampStyle(Template.REGISTER), work = "visit") to 0,
             base.copy(taken = base.taken - 400_000_000, lat = 28.6129, lon = 77.2295, place = Place(), style = StampStyle(Template.CARD), work = "") to 2)
-        val ids = places.map { (r, i) -> val m = runBlocking { tiles.picture(r.style.mapStyle, r.style.zoom, r.lat!!, r.lon!!) }; store.save(pics.save(scene(1200, 1600, i), r, Assets(m), FolderBy.PLACE, true)).id }
+        val ids = places.map { (r, i) -> val m = runBlocking { tiles.picture(r.style.mapStyle, r.style.zoom, r.lat!!, r.lon!!) }; store.save(pics.save(scene(1200, 1600, i), r, Assets(m), FolderBy.PLACE_WORK, true)).id }
         ActivityScenario.launch(MainActivity::class.java).use { sc ->
             lateinit var vm: AppVm
             sc.onActivity { vm = ViewModelProvider(it)[AppVm::class.java] }

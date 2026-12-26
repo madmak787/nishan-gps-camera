@@ -3,6 +3,8 @@
 set -uo pipefail
 P=me.khanamir.phulwari; O=out; mkdir -p $O; FAIL=0
 adb wait-for-device; adb shell settings put secure location_mode 3; adb shell cmd location set-location-enabled true
+adb shell settings put global hide_error_dialogs 1; sleep 25 # let the system settle
+adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null
 adb shell settings put global window_animation_scale 0; adb shell settings put system screen_off_timeout 1800000
 (while true; do adb emu geo fix 80.915833 26.860556 123 >/dev/null 2>&1; sleep 2; done) & GEO=$!
 trap 'kill $GEO 2>/dev/null' EXIT
