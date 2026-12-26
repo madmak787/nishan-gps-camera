@@ -38,6 +38,7 @@ A photo diary for Anganwadi workers. Each photo carries the work done, the centr
 
 - Satellite pictures: Esri World Imagery. Check [Esri's terms](https://www.esri.com/en-us/legal/terms/full-master-agreement) before wide or commercial distribution.
 - Street map: OpenStreetMap, under its [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
+- Location: Google Play services when available, else Android's own GPS.
 - Weather and air quality (off by default): [Open-Meteo](https://open-meteo.com), free for non-commercial use.
 - Addresses: Android's built-in geocoder.
 - Fonts: Mukta (Ek Type) and Rajdhani (Indian Type Foundry), SIL Open Font License.

@@ -130,6 +130,7 @@ import me.khanamir.nishan.core.Tune
 import me.khanamir.nishan.core.Activities
 import me.khanamir.nishan.core.Words
 import me.khanamir.nishan.core.tr
+import me.khanamir.nishan.data.Locator
 import me.khanamir.nishan.render.Assets
 import me.khanamir.nishan.render.Filters
 import java.util.Locale
@@ -359,17 +360,23 @@ private suspend fun provider(c: Context): ProcessCameraProvider = suspendCancell
 
 @Composable private fun GpsChip(vm: AppVm, r: Record, m: Modifier) {
     val acc = r.acc
+    val l = vm.locator
+    var help by remember { mutableStateOf(false) }
     val (c, t) = when {
-        !vm.locator.enabled -> Cam.warn to tr("Turn on location")
+        l.permission == Locator.Permission.NONE -> Cam.warn to tr("Allow location")
+        !l.enabled -> Cam.warn to tr("Turn on location")
         r.mock -> Cam.warn to tr("Test location in use")
+        !r.hasFix && l.waiting >= 15 -> Cam.warn to tr("No location yet. Tap for help")
         !r.hasFix -> Cam.warn to tr("Finding you")
+        l.permission == Locator.Permission.ROUGH -> Cam.warn to tr("Allow precise location")
         acc!! <= 15 -> Cam.good to "GPS ±${acc.toInt().coerceAtLeast(1)} m"
         acc <= 60 -> Cam.good to "GPS ±${acc.toInt()} m, ${tr("improving")}"
         else -> Cam.warn to "${tr("Rough")} ±${acc.toInt()} m"
     }
-    Row(m.clip(RoundedCornerShape(8.dp)).background(Color(0xB30B1316)).padding(horizontal = 9.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(m.clip(RoundedCornerShape(8.dp)).background(Color(0xB30B1316)).clickable { help = true }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.LocationOn, null, Modifier.size(15.dp), tint = c); Spacer(Modifier.width(5.dp)); Text(t, color = Cam.text, style = MaterialTheme.typography.labelMedium)
     }
+    if (help) LocationHelp(vm, r) { help = false }
 }
 
 @Composable private fun Shutter(busy: Boolean, fire: () -> Unit) = Box(Modifier.size(82.dp).clip(CircleShape).border(4.dp, Cam.text, CircleShape)

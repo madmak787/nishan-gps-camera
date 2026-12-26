@@ -56,6 +56,13 @@ object Words {
         "The photo could not be taken. Try again." to "फोटो नहीं ली जा सकी। फिर कोशिश करें।",
         "People present" to "उपस्थित संख्या", "Note" to "टिप्पणी", "This place" to "यह जगह", "Name this place" to "जगह को नाम दें", "Saved place" to "सेव की गई जगह",
         "Flash" to "फ़्लैश", "Timer" to "टाइमर", "Photo shape" to "फोटो का आकार",
+        // location help
+        "Allow location" to "लोकेशन की अनुमति दें", "Allow precise location" to "सटीक लोकेशन की अनुमति दें", "No location yet. Tap for help" to "लोकेशन नहीं मिली, मदद के लिए दबाएँ",
+        "Waiting for the location" to "लोकेशन का इंतज़ार है, फ़ोन वहीं रखें", "Saved without a location" to "फोटो बिना लोकेशन के सेव हुई",
+        "Location" to "लोकेशन", "Location switch" to "लोकेशन बटन", "Permission" to "अनुमति", "Google location" to "Google लोकेशन", "Satellites" to "सैटेलाइट", "Position now" to "अभी की लोकेशन",
+        "On" to "चालू", "Off" to "बंद", "Precise" to "सटीक", "Only approximate" to "सिर्फ़ अनुमानित", "Not allowed" to "अनुमति नहीं", "Available" to "उपलब्ध", "Not on this phone" to "इस फ़ोन में नहीं", "Not found yet" to "अभी नहीं मिली",
+        "Turn on" to "चालू करें", "Allow" to "अनुमति दें", "Search again" to "फिर से खोजें", "Close" to "बंद करें", "Location settings" to "लोकेशन सेटिंग",
+        "Indoors, stand near a window or step outside for a minute. Keep Wi-Fi switched on, even if it is not connected." to "घर के अंदर हों तो खिड़की के पास या एक मिनट के लिए बाहर जाएँ। Wi-Fi चालू रखें, चाहे वह जुड़ा न हो।",
         // naming
         "New photos taken here show this name and go into its own folder." to "यहाँ ली गई नई फोटो पर यह नाम आएगा और वे इसके अलग फ़ोल्डर में जाएँगी।",
         "Name" to "नाम", "How far it reaches" to "कितनी दूर तक", "Save place" to "जगह सेव करें", "Cancel" to "रद्द करें", "Anganwadi centre" to "आंगनवाड़ी केंद्र",

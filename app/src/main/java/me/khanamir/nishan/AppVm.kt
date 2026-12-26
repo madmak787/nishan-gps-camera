@@ -122,8 +122,11 @@ class AppVm(app: Application) : AndroidViewModel(app) {
     fun startLive() {
         locator.start()
         if (loop?.isActive == true) return
-        loop = viewModelScope.launch { while (true) { runCatching { refresh() }.onFailure { if (it is CancellationException) throw it }; delay(1200) } }
+        loop = viewModelScope.launch { while (true) { if (locator.changed()) { locator.stop(); locator.start() }; runCatching { refresh() }.onFailure { if (it is CancellationException) throw it }; delay(1200) } }
     }
+    fun restartLive() { locator.stop(); startLive() }
+    /** The system "turn on location" prompt is offered by itself once each time the app opens. */
+    var offeredLocation = false
     fun stopLive() { loop?.cancel(); loop = null; locator.stop() }
 
     private var placeTry = 0L; private var mapTry = 0L; private var weatherTry = 0L
@@ -185,6 +188,13 @@ class AppVm(app: Application) : AndroidViewModel(app) {
             try {
                 saveLock.withLock {
                     var r = if (front) r0.copy(bearing = null) else r0
+                    // Shutter pressed before the first position came in: give it a few seconds.
+                    if (!r.hasFix && locator.enabled && locator.permission != Locator.Permission.NONE) {
+                        message = tr("Waiting for the location")
+                        withTimeoutOrNull(12_000) { while (locator.current() == null) delay(250) }
+                        locator.current()?.let { f -> r = r.copy(lat = f.lat, lon = f.lon, acc = f.acc, alt = f.alt, mock = f.mock, spot = spotAt(f)?.name ?: "") }
+                    }
+                    if (!r.hasFix) message = tr("Saved without a location")
                     if (r.hasFix && !r.place.known) locator.place(r.lat!!, r.lon!!, r.style.lang)?.let { r = r.copy(place = it) }
                     val a = if (liveMap != null) Assets(liveMap, if (r.style.logo) logo else null) else assets(r)
                     val saved = withContext(Dispatchers.Default) {

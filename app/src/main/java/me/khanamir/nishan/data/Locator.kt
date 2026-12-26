@@ -1,7 +1,9 @@
 package me.khanamir.nishan.data
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.pm.PackageManager
 import android.hardware.GeomagneticField
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -9,16 +11,29 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.Address
 import android.location.Geocoder
+import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.os.Build
+import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import androidx.activity.result.IntentSenderRequest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ResolvableApiException
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.LocationSettingsRequest
+import com.google.android.gms.location.Priority
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -41,21 +56,78 @@ class Locator(private val ctx: Context) : LocationListener, SensorEventListener 
     private var best: Location? = null
     private var satOffset: Long? = null
 
+    enum class Permission { NONE, ROUGH, PRECISE }
+    var permission by mutableStateOf(Permission.NONE); private set
+    /** Satellites the phone can hear, and how many it uses. For the help screen. */
+    var heard by mutableIntStateOf(0); private set
+    var used by mutableIntStateOf(0); private set
+    private var since = 0L
+    /** Seconds spent searching without a position. */
+    val waiting: Int get() = if (since == 0L || current() != null) 0 else ((SystemClock.elapsedRealtime() - since) / 1000).toInt()
+
+    // Google's location service combines Wi-Fi, mobile towers and GPS, so it works indoors.
+    // Plain Android providers run beside it, for satellite time and for phones without Google services.
+    val google = GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(ctx) == ConnectionResult.SUCCESS
+    private val fused by lazy { LocationServices.getFusedLocationProviderClient(ctx) }
+    private val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L).setMinUpdateIntervalMillis(500L).setWaitForAccurateLocation(false).build()
+    private val fusedCallback = object : LocationCallback() {
+        override fun onLocationResult(r: LocationResult) { r.locations.forEach(::offer) }
+    }
+    private val sky = object : GnssStatus.Callback() {
+        override fun onSatelliteStatusChanged(s: GnssStatus) { heard = s.satelliteCount; used = (0 until s.satelliteCount).count { s.usedInFix(it) } }
+    }
+
+    /** Re-reads the location switch and permission. True when something changed and updates must restart. */
+    fun changed(): Boolean {
+        fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
+        val e = runCatching { lm.isLocationEnabled }.getOrDefault(false)
+        val p = if (has(Manifest.permission.ACCESS_FINE_LOCATION)) Permission.PRECISE else if (has(Manifest.permission.ACCESS_COARSE_LOCATION)) Permission.ROUGH else Permission.NONE
+        val diff = e != enabled || p != permission
+        enabled = e; permission = p
+        return diff
+    }
+
+    /**
+     * Asks Google whether the phone's settings allow a good position.
+     * Returns the system "turn on location" prompt to show, or null when nothing is needed or it cannot be offered.
+     */
+    suspend fun prompt(): IntentSenderRequest? = if (!google) null else suspendCancellableCoroutine { k ->
+        val ask = LocationSettingsRequest.Builder().addLocationRequest(request).setAlwaysShow(true).build()
+        LocationServices.getSettingsClient(ctx).checkLocationSettings(ask)
+            .addOnSuccessListener { if (k.isActive) k.resume(null) }
+            .addOnFailureListener { e -> if (k.isActive) k.resume((e as? ResolvableApiException)?.let { IntentSenderRequest.Builder(it.resolution).build() }) }
+    }
+
     @SuppressLint("MissingPermission")
     fun start() {
-        enabled = runCatching { lm.isLocationEnabled }.getOrDefault(false)
+        changed()
+        if (permission != Permission.NONE) {
+            if (since == 0L) since = SystemClock.elapsedRealtime()
+            if (google) runCatching {
+                fused.lastLocation.addOnSuccessListener { it?.let(::offer) }
+                fused.requestLocationUpdates(request, fusedCallback, Looper.getMainLooper())
+                    .addOnFailureListener { android.util.Log.w("Phulwari", "Google location: $it") }
+            }
+            if (permission == Permission.PRECISE) runCatching { lm.unregisterGnssStatusCallback(sky); lm.registerGnssStatusCallback(sky, Handler(Looper.getMainLooper())) }
+        }
         val have = runCatching { lm.allProviders }.getOrDefault(emptyList())
         val want = buildList {
             add(LocationManager.GPS_PROVIDER); add(LocationManager.NETWORK_PROVIDER)
             if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
         }.filter { it in have }
-        for (p in want) runCatching {
-            lm.getLastKnownLocation(p)?.let(::offer)
-            lm.requestLocationUpdates(p, 1000L, 0f, this, Looper.getMainLooper())
+        // Separate, so that one refusal cannot stop the updates.
+        for (p in want) {
+            runCatching { lm.getLastKnownLocation(p)?.let(::offer) }
+            runCatching { lm.requestLocationUpdates(p, 1000L, 0f, this, Looper.getMainLooper()) }.onFailure { android.util.Log.w("Phulwari", "$p: $it") }
         }
         sm.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
     }
-    fun stop() { runCatching { lm.removeUpdates(this) }; sm.unregisterListener(this) }
+    fun stop() {
+        since = 0L
+        if (google) runCatching { fused.removeLocationUpdates(fusedCallback) }
+        runCatching { lm.unregisterGnssStatusCallback(sky) }
+        runCatching { lm.removeUpdates(this) }; sm.unregisterListener(this)
+    }
 
     override fun onLocationChanged(l: Location) = offer(l)
     override fun onProviderEnabled(p: String) { enabled = lm.isLocationEnabled }

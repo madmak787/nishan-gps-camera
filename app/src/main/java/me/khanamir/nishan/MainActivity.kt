@@ -107,6 +107,10 @@ class MainActivity : ComponentActivity() {
         vm.sweep()
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { vm.stopLive() }
+    val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { if (gps) vm.restartLive() }
+    LaunchedEffect(gps, vm.settings.setup) {
+        if (gps && vm.settings.setup && !vm.offeredLocation) { vm.offeredLocation = true; vm.locator.prompt()?.let { runCatching { turnOn.launch(it) } } }
+    }
     BackHandler(vm.stack.size > 1) { vm.back() }
     val asking = !cam || (!gps && !vm.settings.seen)
     val darkUi = asking || vm.settings.setup && vm.screen.let { it == Screen.Camera } || vm.screen is Screen.Photo || vm.screen is Screen.Edit || isSystemInDarkTheme()
