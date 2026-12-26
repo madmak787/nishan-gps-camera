@@ -37,9 +37,9 @@ import me.khanamir.nishan.data.Locator
     val l = vm.locator
     val scope = rememberCoroutineScope()
     fun settings(action: String, uri: Uri? = null) = runCatching { ctx.startActivity(Intent(action, uri)) }
-    val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { vm.restartLive() }
+    val turnOn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { vm.restartLive(); if (it.resultCode == android.app.Activity.RESULT_OK) close() }
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { got ->
-        if (got[Manifest.permission.ACCESS_FINE_LOCATION] == true) vm.restartLive()
+        if (got[Manifest.permission.ACCESS_FINE_LOCATION] == true) { vm.restartLive(); if (l.enabled) close() }
         // Android no longer shows the question after two refusals, so go to the app's own settings.
         else settings(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null))
     }

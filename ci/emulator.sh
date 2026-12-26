@@ -42,8 +42,11 @@ tap "फ़िल्टर"; sleep 2; tap "चटक"; sleep 2; shot 5_vivid; ta
 tap "विवरण"; sleep 2; shot 6_details; tap "जगह को नाम दें"; sleep 2; shot 7_name; tap "रद्द करें"; sleep 1; tap "विवरण"; sleep 1
 adb shell input tap 130 2150; sleep 3; shot 8_today; tap "जगह"; sleep 3; shot 8_places
 tap "नक्शा"; sleep 8; shot 9_map; adb shell cmd uimode night yes; sleep 3; tap "आज"; sleep 2; shot 10_dark
+# location switched off and on from outside the app, with the shutter pressed before a position arrives
+adb shell input keyevent BACK; sleep 2; adb shell cmd location set-location-enabled false; sleep 5; shot 14_off_outside
+adb shell cmd location set-location-enabled true; sleep 1; tap "फोटो लें"; sleep 1; shot 14_waiting; sleep 14; shot 14_on_again
 # long screens
-adb shell input keyevent BACK; sleep 1; tap "सेटिंग"; sleep 2; for i in 1 2 3; do adb shell input swipe 540 1900 540 500 400; sleep 1; shot 13_settings_$i; done
+tap "सेटिंग"; sleep 2; for i in 1 2 3; do adb shell input swipe 540 1900 540 500 400; sleep 1; shot 13_settings_$i; done
 # held sideways, and offline
 adb shell input keyevent BACK; sleep 2; adb emu sensor set acceleration 9.8:0:0; sleep 4; shot 11_sideways; tap "फोटो लें"; sleep 8
 adb emu sensor set acceleration 0:9.8:0; adb shell svc wifi disable; adb shell svc data disable; sleep 4
@@ -52,7 +55,8 @@ adb shell svc wifi enable; adb shell svc data enable
 adb pull /sdcard/Pictures/Phulwari $O/rel_photos >/dev/null
 adb logcat -d AndroidRuntime:E '*:S' > $O/release_log.txt
 grep -q "FATAL EXCEPTION" $O/release_log.txt && { echo "Release build crashed"; cat $O/release_log.txt; FAIL=1; }
-adb shell "find /sdcard/Pictures/Phulwari -type f" | tee $O/release_files.txt; [ "$(grep -c jpg $O/release_files.txt)" -ge 3 ] || { echo "The release build did not save all three photos"; FAIL=1; }
+adb shell "find /sdcard/Pictures/Phulwari -type f" | tee $O/release_files.txt; [ "$(grep -c jpg $O/release_files.txt)" -ge 4 ] || { echo "The release build did not save all four photos"; FAIL=1; }
 grep -q 3 $O/location_mode.txt || { echo "The prompt did not turn location on"; FAIL=1; }
 adb logcat -d | grep -E "Phulwari" > $O/app_log.txt
+grep -q "No location" $O/release_files.txt && { echo "A photo was saved without a location"; FAIL=1; }
 exit $FAIL

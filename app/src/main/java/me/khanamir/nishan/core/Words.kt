@@ -61,7 +61,7 @@ object Words {
         "Waiting for the location" to "लोकेशन का इंतज़ार है, फ़ोन वहीं रखें", "Saved without a location" to "फोटो बिना लोकेशन के सेव हुई",
         "Location" to "लोकेशन", "Location switch" to "लोकेशन बटन", "Permission" to "अनुमति", "Google location" to "Google लोकेशन", "Satellites" to "सैटेलाइट", "Position now" to "अभी की लोकेशन",
         "On" to "चालू", "Off" to "बंद", "Precise" to "सटीक", "Only approximate" to "सिर्फ़ अनुमानित", "Not allowed" to "अनुमति नहीं", "Available" to "उपलब्ध", "Not on this phone" to "इस फ़ोन में नहीं", "Not found yet" to "अभी नहीं मिली",
-        "Turn on" to "चालू करें", "Allow" to "अनुमति दें", "Search again" to "फिर से खोजें", "Close" to "बंद करें", "Location settings" to "लोकेशन सेटिंग",
+        "Turn on" to "चालू करें", "Allow" to "अनुमति दें", "Search again" to "फिर से खोजें", "Close" to "वापस जाएँ", "Location settings" to "लोकेशन सेटिंग",
         "Indoors, stand near a window or step outside for a minute. Keep Wi-Fi switched on, even if it is not connected." to "घर के अंदर हों तो खिड़की के पास या एक मिनट के लिए बाहर जाएँ। Wi-Fi चालू रखें, चाहे वह जुड़ा न हो।",
         // naming
         "New photos taken here show this name and go into its own folder." to "यहाँ ली गई नई फोटो पर यह नाम आएगा और वे इसके अलग फ़ोल्डर में जाएँगी।",
