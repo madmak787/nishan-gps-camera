@@ -135,7 +135,7 @@ private fun full(t: Long) = Words.date("EEE, d MMM yyyy, h:mm:ss a", t)
 }
 
 @Composable private fun Fact(k: String, v: String, click: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().let { if (click != null) it.clickable(onClick = click) else it }) {
-    Text(k, Modifier.width(92.dp), color = Cam.dim, style = MaterialTheme.typography.bodyMedium); Text(v, style = MaterialTheme.typography.bodyMedium)
+    Text(tr(k), Modifier.width(92.dp), color = Cam.dim, style = MaterialTheme.typography.bodyMedium); Text(v, style = MaterialTheme.typography.bodyMedium)
 }
 @Composable private fun Act(i: ImageVector, t: String, go: () -> Unit) = Column(Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = go).padding(horizontal = 16.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
     Icon(i, null, tint = Cam.text); Text(t, style = MaterialTheme.typography.labelMedium, color = Cam.text)

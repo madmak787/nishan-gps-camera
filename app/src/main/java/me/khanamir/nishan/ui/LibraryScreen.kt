@@ -103,6 +103,8 @@ fun Record.matches(q: String): Boolean = q.isBlank() || q.trim().split(" ").filt
     var cluster by remember { mutableStateOf<List<Record>?>(null) }
     var mapStyle by rememberSaveable { mutableStateOf(MapStyle.STREET) }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { vm.import(it) }
+    // Android hides the position inside gallery photos without this. Asked only when importing.
+    val mediaLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { importer.launch(arrayOf("image/*")) }
 
     val all = vm.photos.toList()
     val found = remember(all, q) { all.filter { it.matches(q) } }
@@ -127,7 +129,7 @@ fun Record.matches(q: String): Boolean = q.isBlank() || q.trim().split(" ").filt
         } else Bar(group?.name ?: tr("Photos"), { if (group != null) openKey = null else vm.back() }, sub = if (group != null) "${count(group.list.size)}, ${group.state}" else null) {
             if (group == null) {
                 IconButton({ searching = !searching; q = "" }) { Icon(if (searching) Icons.Rounded.Close else Icons.Rounded.Search, tr("Search")) }
-                IconButton({ importer.launch(arrayOf("image/*")) }) { Icon(Icons.Rounded.AddPhotoAlternate, tr("Stamp photos from the gallery")) }
+                IconButton({ mediaLocation.launch(android.Manifest.permission.ACCESS_MEDIA_LOCATION) }) { Icon(Icons.Rounded.AddPhotoAlternate, tr("Stamp photos from the gallery")) }
                 IconButton({ vm.open(Screen.Check) }) { Icon(Icons.Rounded.VerifiedUser, tr("Check a photo's seal")) }
             }
             if (shown.isNotEmpty()) IconButton({ picked = shown.map { it.id }.toSet(); exporting = true }) { Icon(Icons.Rounded.Download, tr("Download these")) }

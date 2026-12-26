@@ -153,7 +153,7 @@ class MainActivity : ComponentActivity() {
         Why(Icons.Rounded.VerifiedUser, tr("No account, no ads"), tr("Photos stay on your phone. The internet is used only for the map, address and weather."))
         Spacer(Modifier.height(28.dp))
         Button({
-            ask.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_MEDIA_LOCATION))
+            ask.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }, Modifier.fillMaxWidth().height(54.dp), colors = ButtonDefaults.buttonColors(containerColor = Cam.orange, contentColor = Color(0xFF1C0A02))) {
             Text(tr("Allow and start"), style = MaterialTheme.typography.titleMedium)
         }

@@ -209,7 +209,7 @@ class Exporter(private val ctx: Context, private val pics: Pictures) {
                     }
                     var y = top; val x = m + boxW + 16; val w = W - m - x
                     fun line(label: String, v: String, n: Int = 4) {
-                        if (v.isBlank()) return
+                        if (v.isBlank() || y > top + 335) return // never run into the photo below
                         val a = lay(label, tp(8.5f, reg, mute), w, 1); val b = lay(v, tp(10.5f, reg, ink), w, n)
                         c.save(); c.translate(x, y); a.draw(c); c.translate(0f, a.height.toFloat()); b.draw(c); c.restore()
                         y += a.height + b.height + 7

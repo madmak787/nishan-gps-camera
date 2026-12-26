@@ -15,6 +15,7 @@ grep -q "^OK (" $O/instrument.txt || FAIL=1
 adb logcat -d -s System.out:I AndroidRuntime:E TestRunner:E > $O/log.txt
 adb pull /sdcard/Android/data/$P/files/shots $O/ || FAIL=1
 adb uninstall $P.test; adb uninstall $P
+adb shell rm -rf /sdcard/Pictures/Phulwari /sdcard/Download/Phulwari
 # release build, driven by real taps
 adb logcat -c; adb install app/build/outputs/apk/release/app-release.apk || exit 1
 tap() { # tap <text or description>
@@ -46,5 +47,5 @@ adb shell svc wifi enable; adb shell svc data enable
 adb pull /sdcard/Pictures/Phulwari $O/rel_photos >/dev/null
 adb logcat -d AndroidRuntime:E '*:S' > $O/release_log.txt
 grep -q "FATAL EXCEPTION" $O/release_log.txt && { echo "Release build crashed"; cat $O/release_log.txt; FAIL=1; }
-adb shell "find /sdcard/Pictures/Phulwari -type f" | tee $O/release_files.txt; [ -s $O/release_files.txt ] || FAIL=1
+adb shell "find /sdcard/Pictures/Phulwari -type f" | tee $O/release_files.txt; [ "$(grep -c jpg $O/release_files.txt)" -ge 3 ] || { echo "The release build did not save all three photos"; FAIL=1; }
 exit $FAIL
