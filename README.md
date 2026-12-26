@@ -40,4 +40,4 @@ A GPS stamp camera for Android 10 and later. No ads, no account.
 
 ## Build
 
-Pushes to `main` compile the app, run the unit tests, then run the app on an emulator. The latest screens and logs are on the `ci-output` branch. Change `VERSION` to publish a new release. Needs the secrets `NISHAN_KEYSTORE_BASE64` and `NISHAN_KEYSTORE_PASSWORD`.
+Pushes to `main` compile the app, run the unit tests, then run the app on an emulator. The latest screens and logs are on the `ci-output` branch. To publish, change `VERSION` and push a commit whose message contains `[release]`. Needs the secrets `NISHAN_KEYSTORE_BASE64` and `NISHAN_KEYSTORE_PASSWORD`.

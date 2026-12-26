@@ -28,13 +28,15 @@ jobs:
         with: { gradle-version: '8.11.1' }
 
       # Pull requests from forks never receive secrets, so they build with a throwaway key.
-      - name: Signing key
+      # The key exists only during this step: it is deleted before any other step or action runs.
+      - name: Compile, unit test and sign
         id: key
         env:
           KS: ${{ secrets.NISHAN_KEYSTORE_BASE64 }}
           PW: ${{ secrets.NISHAN_KEYSTORE_PASSWORD }}
         run: |
-          F="$RUNNER_TEMP/nishan.jks"
+          set -o pipefail; mkdir -p out
+          F="$RUNNER_TEMP/nishan.jks"; trap 'rm -f "$F"' EXIT
           if [ -n "$KS" ] && [ -n "$PW" ]; then
             echo "$KS" | base64 -d > "$F"; echo "signed=true" >> "$GITHUB_OUTPUT"
           else
@@ -42,12 +44,8 @@ jobs:
             keytool -genkeypair -keystore "$F" -storetype PKCS12 -alias nishan -keyalg EC -groupname secp256r1 -validity 30 -storepass "$PW" -dname "CN=Test build" >/dev/null 2>&1
             echo "signed=false" >> "$GITHUB_OUTPUT"; echo "::warning::No release key. This build is for testing only."
           fi
-          echo "NISHAN_KEYSTORE=$F" >> "$GITHUB_ENV"; echo "NISHAN_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
-
-      - name: Compile and unit test
-        run: |
-          set -o pipefail; mkdir -p out
-          gradle --console=plain testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease 2>&1 | tee out/gradle.txt
+          export NISHAN_KEYSTORE="$F" NISHAN_KEYSTORE_PASSWORD="$PW"
+          gradle --no-daemon --no-configuration-cache --console=plain testDebugUnitTest assembleDebug assembleDebugAndroidTest assembleRelease 2>&1 | tee out/gradle.txt
       - name: Lint
         run: gradle --console=plain lintDebug 2>&1 | tail -40 | tee out/lint.txt
       - name: Check the APK
@@ -62,7 +60,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
       - name: Run on an emulator
-        uses: reactivecircus/android-emulator-runner@31f424d05a8bea0229d0feab746260472ef8e34d # v2.9.0
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis
@@ -94,8 +92,8 @@ jobs:
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git add -A && git commit -q -m "Test output for ${GITHUB_SHA::7}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/$GITHUB_REPOSITORY" ci-output
-      - name: Release when VERSION is new, the tests passed and the real key was used
-        if: needs.build.result == 'success' && needs.build.outputs.signed == 'true'
+      - name: Release when asked with [release], the tests passed and the real key was used
+        if: needs.build.result == 'success' && needs.build.outputs.signed == 'true' && contains(github.event.head_commit.message, '[release]')
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V="v$(cat VERSION)"
