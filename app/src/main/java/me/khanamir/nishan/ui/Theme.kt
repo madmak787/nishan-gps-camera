@@ -2,7 +2,6 @@ package me.khanamir.nishan.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,8 +68,8 @@ private val type = Typography(
     titleMedium = st(17, 23, FontWeight.SemiBold), titleSmall = st(15, 20, FontWeight.SemiBold), bodyLarge = st(16, 23), bodyMedium = st(15, 21),
     bodySmall = st(13, 18), labelLarge = st(15, 20, FontWeight.SemiBold), labelMedium = st(13, 17, FontWeight.SemiBold), labelSmall = st(12, 16, FontWeight.SemiBold))
 
-@Composable fun NishanTheme(content: @Composable () -> Unit) = MaterialTheme(
-    colorScheme = if (isSystemInDarkTheme()) dark else light, typography = type,
+@Composable fun NishanTheme(night: Boolean, content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = if (night) dark else light, typography = type,
     shapes = Shapes(small = RoundedCornerShape(8.dp), medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp)), content = content)
 
 @Composable fun Bar(title: String, onBack: () -> Unit, sub: String? = null, actions: @Composable RowScope.() -> Unit = {}) {

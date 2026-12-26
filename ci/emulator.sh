@@ -14,7 +14,7 @@ adb logcat -d -s System.out:I AndroidRuntime:E TestRunner:E > $O/log.txt
 adb pull /sdcard/Android/data/$P/files/shots $O/ || FAIL=1
 adb uninstall $P.test; adb uninstall $P
 # release build, driven by real taps
-adb logcat -c; adb install -g app/build/outputs/apk/release/app-release.apk || exit 1
+adb logcat -c; adb install app/build/outputs/apk/release/app-release.apk || exit 1
 tap() { # tap <text or description>
   adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml u.xml >/dev/null 2>&1
   python3 - "$1" <<'PY'
@@ -27,14 +27,21 @@ else: print('NOT FOUND',w)
 PY
 }
 shot() { adb exec-out screencap -p > $O/rel_$1.png; }
-adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 14; shot 1_start
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 5; shot 0_welcome
+tap "Allow and start"; sleep 3; shot 0_ask; for i in 1 2 3; do tap "While using the app"; sleep 2; done; tap "Allow"; sleep 12; shot 1_start
 tap "Take photo"; sleep 10; shot 2_taken
 tap "Stamp"; sleep 3; shot 3_stamp_tray; tap "Stamp"; sleep 1
-tap "Filter"; sleep 2; shot 4_filter_tray; tap "Noir"; sleep 2; shot 5_noir; tap "Original"; tap "Filter"; sleep 1
+tap "Filter"; sleep 2; shot 4_filter_tray; tap "Vivid"; sleep 2; shot 5_vivid; tap "Original"; tap "Filter"; sleep 1
 tap "Details"; sleep 2; shot 6_details; tap "Name this place"; sleep 2; shot 7_name; tap "Cancel"; sleep 1; tap "Details"; sleep 1
 tap "Photos"; tap "Open photos"; sleep 1; adb shell input tap 130 2150; sleep 3; shot 8_library
 tap "Map"; sleep 8; shot 9_map
 adb shell cmd uimode night yes; sleep 3; tap "Dates"; sleep 2; shot 10_dark
+# held sideways, and offline
+adb shell input keyevent BACK; sleep 2; adb emu sensor set acceleration 9.8:0:0; sleep 4; shot 11_sideways; tap "Take photo"; sleep 8
+adb emu sensor set acceleration 0:9.8:0; adb shell svc wifi disable; adb shell svc data disable; sleep 4
+kill $GEO; adb emu geo fix 78.042155 27.175015; for i in 1 2 3 4 5; do sleep 2; adb emu geo fix 78.042155 27.175015 >/dev/null; done; shot 12_offline; tap "Take photo"; sleep 16
+adb shell svc wifi enable; adb shell svc data enable
+adb pull /sdcard/Pictures/Nishan $O/rel_photos >/dev/null
 adb logcat -d AndroidRuntime:E '*:S' > $O/release_log.txt
 grep -q "FATAL EXCEPTION" $O/release_log.txt && { echo "Release build crashed"; cat $O/release_log.txt; FAIL=1; }
 adb shell "find /sdcard/Pictures/Nishan -type f" | tee $O/release_files.txt; [ -s $O/release_files.txt ] || FAIL=1

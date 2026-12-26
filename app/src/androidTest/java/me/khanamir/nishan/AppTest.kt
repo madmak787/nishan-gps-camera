@@ -131,7 +131,14 @@ class AppTest {
             go { while (vm.stack.size > 1) vm.back(); vm.open(Screen.StampEditor) }; snap("stamp_editor", 4000)
             go { vm.back(); vm.open(Screen.Settings) }; snap("settings")
             go { vm.back(); vm.open(Screen.Check) }; snap("check")
-            go { vm.back(); vm.delete(setOf(ids[5])) }; SystemClock.sleep(1500); assertEquals(before, vm.photos.size)
+            go { vm.back(); vm.fillAddresses() }; val e3 = SystemClock.uptimeMillis() + 40_000; while (vm.pending.isNotEmpty() && SystemClock.uptimeMillis() < e3) SystemClock.sleep(300)
+            assertEquals("address added: ${vm.message}", 0, vm.pending.size); println("filled: " + vm.photos.first { it.id == ids[5] }.folder)
+            go { vm.import(listOf(Uri.parse(vm.photos.first { it.id == ids[2] }.uri))) }; val e4 = SystemClock.uptimeMillis() + 40_000; while (vm.photos.size == before + 1 && SystemClock.uptimeMillis() < e4) SystemClock.sleep(300)
+            val im = vm.photos.first { it.imported }; assertEquals(26.8467, im.lat!!, 1e-3); assertEquals(base.taken - 90_000_000, im.taken)
+            assertEquals("imports are never sealed", Seal.State.NONE, Seal.check(pics.read(Uri.parse(im.uri))!!, PhoneKey.public()).state)
+            go { vm.open(Screen.Edit(ids[1])) }; snap("edit_ticket", 5000)
+            go { vm.back(); vm.style { it.copy(template = Template.CARD, lang = Lang.HI) } }; snap("camera_hindi", 9000)
+            go { vm.delete(setOf(ids[5], im.id)) }; SystemClock.sleep(1500); assertEquals(before, vm.photos.size)
         }
     }
 }

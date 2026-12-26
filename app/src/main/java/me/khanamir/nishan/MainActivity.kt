@@ -78,7 +78,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.auto(0, 0), navigationBarStyle = SystemBarStyle.auto(0, 0))
-        setContent { NishanTheme { Root(vm, volumeShots) } }
+        setContent { Root(vm, volumeShots) }
     }
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
         if ((code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_UP) && vm.screen == Screen.Camera) {
@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
         WindowCompat.getInsetsController((ctx as ComponentActivity).window, view).run { isAppearanceLightStatusBars = !darkUi; isAppearanceLightNavigationBars = !darkUi }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    NishanTheme(darkUi) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Box(Modifier.fillMaxSize()) {
             if (asking) Welcome(vm) { cam = has(Manifest.permission.CAMERA); gps = loc(); if (gps) vm.startLive() }
             else when (val s = vm.screen) {
@@ -128,7 +128,7 @@ class MainActivity : ComponentActivity() {
                 Text(say, Modifier.padding(horizontal = 16.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyMedium)
             }
         }
-    }
+    } }
 }
 
 @Composable private fun Welcome(vm: AppVm, refresh: () -> Unit) {

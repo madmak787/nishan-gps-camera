@@ -120,7 +120,7 @@ fun DrawScope.stampAt(rd: StampRenderer, r: Record, s: StampStyle, a: Assets, ph
             val ring = if (onDark) Cam.orange else MaterialTheme.colorScheme.secondary
             Column(Modifier.width(148.dp).clip(RoundedCornerShape(10.dp)).clickable { pick(t) }.semantics { selected = on }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Canvas(Modifier.size(148.dp, 92.dp).clip(RoundedCornerShape(10.dp)).background(scene).border(if (on) 2.5.dp else 0.dp, if (on) ring else Color.Transparent, RoundedCornerShape(10.dp)).padding(3.dp)) {
-                    stampAt(vm.renderer, r, style.copy(template = t, top = false, scale = 1f), a, size.width / size.height)
+                    stampAt(vm.renderer, r, style.copy(template = t, top = false, scale = 1.08f), a, .75f)
                 }
                 Text(t.label, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.labelMedium, color = if (on) ring else if (onDark) Cam.dim else MaterialTheme.colorScheme.onSurfaceVariant)
             }
