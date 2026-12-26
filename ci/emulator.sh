@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Runs inside the emulator step: tests on the debug build, then a smoke run of the release build.
+set -uo pipefail
+P=me.khanamir.nishan; O=out; mkdir -p $O; FAIL=0
+adb wait-for-device; adb shell settings put secure location_mode 3; adb shell cmd location set-location-enabled true
+adb shell settings put global window_animation_scale 0; adb shell settings put system screen_off_timeout 1800000
+(while true; do adb emu geo fix 80.915833 26.860556 123 >/dev/null 2>&1; sleep 2; done) & GEO=$!
+trap 'kill $GEO 2>/dev/null' EXIT
+adb install -g -t app/build/outputs/apk/debug/app-debug.apk && adb install -g -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk || exit 1
+adb logcat -c
+timeout 900 adb shell am instrument -w $P.test/androidx.test.runner.AndroidJUnitRunner | tee $O/instrument.txt
+grep -q "^OK (" $O/instrument.txt || FAIL=1
+adb logcat -d -s System.out:I AndroidRuntime:E TestRunner:E > $O/log.txt
+adb pull /sdcard/Android/data/$P/files/shots $O/ || FAIL=1
+adb uninstall $P.test; adb uninstall $P
+# release build, driven by real taps
+adb logcat -c; adb install -g app/build/outputs/apk/release/app-release.apk || exit 1
+tap() { # tap <text or description>
+  adb shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; adb pull /sdcard/u.xml u.xml >/dev/null 2>&1
+  python3 - "$1" <<'PY'
+import re,sys,subprocess,xml.etree.ElementTree as E
+w=sys.argv[1]
+for n in E.parse('u.xml').iter('node'):
+    if w in (n.get('text'),n.get('content-desc')):
+        a,b,c,d=map(int,re.findall(r'\d+',n.get('bounds'))); subprocess.run(['adb','shell','input','tap',str((a+c)//2),str((b+d)//2)]); print('tapped',w); break
+else: print('NOT FOUND',w)
+PY
+}
+shot() { adb exec-out screencap -p > $O/rel_$1.png; }
+adb shell monkey -p $P -c android.intent.category.LAUNCHER 1 >/dev/null; sleep 14; shot 1_start
+tap "Take photo"; sleep 10; shot 2_taken
+tap "Stamp"; sleep 3; shot 3_stamp_tray; tap "Stamp"; sleep 1
+tap "Filter"; sleep 2; shot 4_filter_tray; tap "Noir"; sleep 2; shot 5_noir; tap "Original"; tap "Filter"; sleep 1
+tap "Details"; sleep 2; shot 6_details; tap "Name this place"; sleep 2; shot 7_name; tap "Cancel"; sleep 1; tap "Details"; sleep 1
+tap "Photos"; tap "Open photos"; sleep 1; adb shell input tap 130 2150; sleep 3; shot 8_library
+tap "Map"; sleep 8; shot 9_map
+adb shell cmd uimode night yes; sleep 3; tap "Dates"; sleep 2; shot 10_dark
+adb logcat -d AndroidRuntime:E '*:S' > $O/release_log.txt
+grep -q "FATAL EXCEPTION" $O/release_log.txt && { echo "Release build crashed"; cat $O/release_log.txt; FAIL=1; }
+adb shell "find /sdcard/Pictures/Nishan -type f" | tee $O/release_files.txt; [ -s $O/release_files.txt ] || FAIL=1
+exit $FAIL
